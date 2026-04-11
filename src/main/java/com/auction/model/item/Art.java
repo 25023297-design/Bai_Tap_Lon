@@ -27,13 +27,13 @@ public class Art extends Item {
 
     @Override
     public boolean isValidBid(double bidAmount) {
-        // Có chứng nhận → tăng ít nhất 5%
-        // Không chứng nhận → tăng ít nhất 1%
+        // Co chung nhan -> tang it nhat 5%
+        // Khong chung nhan -> tang it nhat 1%
         double minRate  = certified ? 0.05 : 0.01;
         double minPrice = getCurrentPrice() * (1 + minRate);
         if (bidAmount < minPrice) {
-            System.out.println("Giá tối thiểu: " + (int) minPrice
-                    + " (tăng ít nhất " + (int)(minRate * 100) + "%)");
+            System.out.println("Gia toi thieu: " + (int) minPrice
+                    + " (tang it nhat " + (int)(minRate * 100) + "%)");
             return false;
         }
         return true;

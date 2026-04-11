@@ -1,10 +1,10 @@
 package com.auction.pattern;
 
-// Đây là ví dụ: một Bidder đang xem phiên
-// Khi có bid mới → hệ thống tự gọi onNewBid() để thông báo
+// Vi du: mot Bidder dang xem phien
+// Khi co bid moi → he thong tu goi onNewBid() de thong bao
 public class BidderObserver implements BidObserver {
 
-    private String bidderName; // tên người đang xem
+    private String bidderName; // ten nguoi dang xem
 
     public BidderObserver(String bidderName) {
         this.bidderName = bidderName;
@@ -12,9 +12,9 @@ public class BidderObserver implements BidObserver {
 
     @Override
     public void onNewBid(String auctionId, String bidderId, double newPrice) {
-        System.out.println("[Thông báo → " + bidderName + "] "
-                + "Phiên " + auctionId
-                + " có giá mới: " + newPrice + " VNĐ"
-                + " bởi " + bidderId);
+        System.out.println("[Thong bao → " + bidderName + "] "
+                + "Phien " + auctionId
+                + " co gia moi: " + newPrice + " VND"
+                + " boi " + bidderId);
     }
 }

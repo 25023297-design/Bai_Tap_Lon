@@ -21,7 +21,7 @@ public class AuctionManager {
         auctions = new ArrayList<>();
         users    = new ArrayList<>();
         items    = new ArrayList<>();
-        System.out.println("AuctionManager khởi động!");
+        System.out.println("AuctionManager khoi dong!");
     }
 
     // Cách duy nhất để lấy AuctionManager
@@ -34,29 +34,29 @@ public class AuctionManager {
 
     public void addAuction(Auction auction) {
         auctions.add(auction);
-        System.out.println("Đã thêm phiên: " + auction.getId());
+        System.out.println("Da them phien: " + auction.getId());
     }
 
     public void addUser(User user) {
         users.add(user);
-        System.out.println("Đã đăng ký: " + user.getUsername());
+        System.out.println("Da dang ky: " + user.getUsername());
     }
 
     public void addItem(Item item) {
         items.add(item);
-        System.out.println("Đã thêm sản phẩm: " + item.getName());
+        System.out.println("Da them san pham: " + item.getName());
     }
 
     public void printAllAuctions() {
-        System.out.println("===== TẤT CẢ PHIÊN =====");
+        System.out.println("===== TAT CA PHIEN =====");
         if (auctions.isEmpty()) {
-            System.out.println("Chưa có phiên nào.");
+            System.out.println("Chua co phien nao.");
             return;
         }
         for (Auction a : auctions) {
-            System.out.println("- Phiên " + a.getId()
+            System.out.println("- Phien " + a.getId()
                     + " | " + a.getStatus()
-                    + " | Giá: " + a.getCurrentHighestBid());
+                    + " | Gia: " + a.getCurrentHighestBid());
         }
     }
 

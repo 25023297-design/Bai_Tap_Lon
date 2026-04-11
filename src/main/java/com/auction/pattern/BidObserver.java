@@ -1,9 +1,9 @@
 package com.auction.pattern;
 
-// Interface này quy định: ai muốn nhận thông báo bid mới
-// thì phải implement method onNewBid()
+// Interface nay quy dinh ai muon nhan thong bao bid moi
+// thi phai implement method onNewBid()
 public interface BidObserver {
 
-    // Được gọi tự động khi có bid mới trong phiên
+    // Duoc goi tu dong khi co bid moi trong phien
     void onNewBid(String auctionId, String bidderId, double newPrice);
 }

@@ -2,15 +2,15 @@ package com.auction.pattern;
 
 import com.auction.model.Auction;
 
-// Auto-Bidding: tự động đặt giá thay người dùng
-// khi có người khác vượt qua, hệ thống tự đặt lại
+// Auto-Bidding: tu dong dat gia thay nguoi dung
+// khi có nguoi khac vuot qua, he thong tu dat lai
 public class AutoBidder implements BidObserver {
 
-    private String bidderId;   // id người dùng
-    private String bidderName; // tên hiển thị
-    private double maxBid;     // giá tối đa không vượt quá
-    private double increment;  // mỗi lần tự động tăng thêm bao nhiêu
-    private Auction auction;   // phiên đang theo dõi
+    private String bidderId;   // id nguoi dung
+    private String bidderName; // ten hien thi
+    private double maxBid;     // gia toi da khong duoc vuot qua
+    private double increment;  // moi lan tu dong tang them bao nhieu
+    private Auction auction;   // phien dang theo doi
 
     public AutoBidder(String bidderId, String bidderName,
                       double maxBid, double increment, Auction auction) {
@@ -24,24 +24,24 @@ public class AutoBidder implements BidObserver {
     @Override
     public void onNewBid(String auctionId, String newBidderId, double newPrice) {
 
-        // Không phản ứng với bid của chính mình
+        // Khong phan ung voi bid cua chinh minh
         if (newBidderId.equals(bidderId)) {
             return;
         }
 
-        // Tính giá tự động đặt tiếp
+        // Tinh gia tu dong dat tiep
         double autoBidAmount = newPrice + increment;
 
-        // Kiểm tra không vượt quá giá tối đa
+        // Kiem tra khong vuot gia toi da
         if (autoBidAmount > maxBid) {
             System.out.println("[Auto-Bid → " + bidderName + "] "
-                    + "Đã đạt giá tối đa " + maxBid + " VNĐ. Dừng auto-bid.");
+                    + "Da dat gia toi da " + maxBid + " VND. Dung auto-bid.");
             return;
         }
 
-        // Tự động đặt giá
+        // Tu dong dat gia
         System.out.println("[Auto-Bid → " + bidderName + "] "
-                + "Tự động đặt: " + autoBidAmount + " VNĐ");
+                + "Tu dong dat: " + autoBidAmount + " VND");
         auction.placeBid(bidderId, autoBidAmount);
     }
 

@@ -23,17 +23,17 @@ public class Electronics extends Item {
 
     @Override
     public String getCategoryInfo() {
-        return "Hãng: " + brand
-                + " | Bảo hành: " + warrantyMonths + " tháng"
-                + " | Tình trạng: " + condition;
+        return "Hang: " + brand
+                + " | Bao hanh: " + warrantyMonths + " thang"
+                + " | Tinh trang: " + condition;
     }
 
     @Override
     public boolean isValidBid(double bidAmount) {
         double minPrice = getCurrentPrice() * 1.01;
         if (bidAmount < minPrice) {
-            System.out.println("Giá tối thiểu: " + (int) minPrice
-                    + " (tăng ít nhất 1%)");
+            System.out.println("Gia toi thieu: " + (int) minPrice
+                    + " (tang it nhat 1%)");
             return false;
         }
         return true;
