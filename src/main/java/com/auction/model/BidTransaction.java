@@ -1,6 +1,9 @@
 package com.auction.model;
 
 public class BidTransaction extends Entity {
+    public BidTransaction(double amount) {
+        this.amount = amount;
+    }
 
     public enum BidStatus {
         ACTIVE,

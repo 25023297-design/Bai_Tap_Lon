@@ -19,6 +19,7 @@ public class Auction {
     private String itemId;
     private String sellerId;
     private String currentLeaderId;
+    private double currentPrice;
     private double currentHighestBid;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
@@ -26,10 +27,14 @@ public class Auction {
     private List<BidTransaction> bidHistory;
     // Danh sach nguoi dang xem phien nay
     private List<BidObserver> observers = new ArrayList<>();
+    public double getCurrentPrice() {
+        return currentPrice;
+    }
 
     public Auction(String itemId, String sellerId,
                    LocalDateTime startTime, LocalDateTime endTime,
                    double startingPrice) {
+        this.currentPrice = startingPrice;
         this.id               = UUID.randomUUID().toString().substring(0, 8);
         this.itemId           = itemId;
         this.sellerId         = sellerId;
