@@ -119,6 +119,7 @@ public class Auction {
     public String getId()                { return id; }
     public String getItemId()            { return itemId; }
     public String getSellerId()          { return sellerId; }
+    public LocalDateTime getEndTime() { return endTime; }
     public String getCurrentLeaderId()   { return currentLeaderId; }
     public double getCurrentHighestBid() { return currentHighestBid; }
     public AuctionStatus getStatus()     { return status; }
