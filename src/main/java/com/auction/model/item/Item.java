@@ -35,7 +35,7 @@ public abstract class Item extends Entity {
         this.currentPrice = newPrice;
     }
     public String getInfo(){
-        return "[" + getClass().getSimpleName() + "]" + name + " | Gia khoi diem: " + startingPrice + " | Gia hien tai: " + currentPrice + " | Trang thai: " + status;
+        return "[" + getClass().getSimpleName() + "]" + name + " | Gia khoi diem: " + (long) startingPrice + " | Gia hien tai: " + (long) currentPrice + " | Trang thai: " + status;
     }
     public String getName() {return name;}
     public String getDescription() {return description;}
