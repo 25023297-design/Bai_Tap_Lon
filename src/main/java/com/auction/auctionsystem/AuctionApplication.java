@@ -12,7 +12,7 @@ public class AuctionApplication extends Application {
     public void start(Stage stage) throws IOException {
         FXMLLoader fxmlLoader = new FXMLLoader(AuctionApplication.class.getResource("login-view.fxml"));
         Scene scene = new Scene(fxmlLoader.load(), 400, 500);
-        stage.setTitle("Hệ thống đấu giá");
+        stage.setTitle("Hệ thống đấu giá trực tuyến");
         stage.setScene(scene);
         stage.show();
     }
