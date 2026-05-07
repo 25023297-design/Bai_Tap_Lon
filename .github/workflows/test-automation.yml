@@ -17,4 +17,4 @@ jobs:
           java-version: 21
 
       - name: Build project
-        run: mvn clean package -DskipTests
+        run: mvn clean install -Dmaven.test.skip=true
