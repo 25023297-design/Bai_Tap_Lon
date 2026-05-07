@@ -25,7 +25,7 @@ public class Seller extends User{
         System.out.println("Thong bao: Da nhan " + amount + " VND. Tong doanh thu: " + totalRevenue);
     }
     public String getInfo(){
-        return super.getInfo() + " | Tong san pham cua toi: " + totalItemListed + " | Tong doanh thu: " + totalRevenue;
+        return super.getInfo() + " | Tong san pham cua toi: " + totalItemListed + " | Tong doanh thu: " + (long) totalRevenue;
     }
     public double getTotalRevenue() {return totalRevenue;}
     public int getTotalItemListed() {return totalItemListed;}

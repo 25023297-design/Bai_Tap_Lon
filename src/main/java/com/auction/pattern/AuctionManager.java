@@ -63,4 +63,12 @@ public class AuctionManager {
     public List<Auction> getAuctions() { return auctions; }
     public List<User> getUsers()       { return users; }
     public List<Item> getItems()       { return items; }
+
+    /**
+     * CHỈ dùng trong unit test để reset Singleton giữa các test case.
+     * Không gọi trong production code.
+     */
+    public static void resetForTesting() {
+        instance = null;
+    }
 }
