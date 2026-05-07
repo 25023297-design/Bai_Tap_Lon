@@ -30,7 +30,7 @@ public class Bidder extends User{
         System.out.println("Thong bao: Nap tien thanh cong. So du: " + balance);
     }
     public String getInfo(){
-        return super.getInfo() + " | So du: " + balance + " VND";
+        return super.getInfo() + " | So du: " + (long) balance + " VND";
     }
     public double getBalance() {return balance;}
 }

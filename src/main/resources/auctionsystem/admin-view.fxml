@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml/1"
+            xmlns="http://javafx.com/javafx/21"
+            fx:controller="com.auction.auctionsystem.AdminController"
+            prefWidth="1100" prefHeight="700"
+            style="-fx-background-color: #f0f2f5;">
+
+    <!-- NAVBAR -->
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="20"
+              style="-fx-background-color: #1a1a2e; -fx-padding: 14 24;">
+            <Label text="🔨 Đấu Giá Trực Tuyến"
+                   style="-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: white;"/>
+            <Label text="/ Quản trị hệ thống"
+                   style="-fx-font-size: 14; -fx-text-fill: #aaa;"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label text="🛡️ Admin"
+                   style="-fx-font-size: 13; -fx-text-fill: #f0a500; -fx-font-weight: bold;"/>
+            <Button text="Đăng xuất"
+                    onAction="#handleLogout"
+                    style="-fx-background-color: transparent; -fx-text-fill: #f0a500;
+                           -fx-font-size: 12; -fx-cursor: hand;
+                           -fx-border-color: #f0a500; -fx-border-radius: 4; -fx-padding: 5 12;"/>
+        </HBox>
+    </top>
+
+    <center>
+        <HBox spacing="0">
+
+            <!-- SIDEBAR -->
+            <VBox spacing="4" prefWidth="200"
+                  style="-fx-background-color: white; -fx-padding: 20;
+                         -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 8, 0, 2, 0);">
+                <Label text="QUẢN TRỊ" style="-fx-font-size: 10; -fx-text-fill: #aaa; -fx-font-weight: bold;"/>
+                <Region prefHeight="8"/>
+                <Button text="👥  Người dùng" maxWidth="Infinity"
+                        onAction="#showUsers"
+                        fx:id="btnUsers"
+                        style="-fx-background-color: #1a1a2e; -fx-text-fill: white;
+                               -fx-background-radius: 8; -fx-padding: 10 14;
+                               -fx-cursor: hand; -fx-font-size: 12; -fx-alignment: CENTER_LEFT;"/>
+                <Button text="🔨  Phiên đấu giá" maxWidth="Infinity"
+                        onAction="#showAuctions"
+                        fx:id="btnAuctions"
+                        style="-fx-background-color: transparent; -fx-text-fill: #444;
+                               -fx-background-radius: 8; -fx-padding: 10 14;
+                               -fx-cursor: hand; -fx-font-size: 12; -fx-alignment: CENTER_LEFT;"/>
+                <Button text="📦  Sản phẩm" maxWidth="Infinity"
+                        onAction="#showItems"
+                        fx:id="btnItems"
+                        style="-fx-background-color: transparent; -fx-text-fill: #444;
+                               -fx-background-radius: 8; -fx-padding: 10 14;
+                               -fx-cursor: hand; -fx-font-size: 12; -fx-alignment: CENTER_LEFT;"/>
+                <Region VBox.vgrow="ALWAYS"/>
+                <Separator/>
+                <!-- Thống kê nhanh -->
+                <VBox spacing="6">
+                    <Label fx:id="statUsers" text="👥 Người dùng: 0"
+                           style="-fx-font-size: 11; -fx-text-fill: #555;"/>
+                    <Label fx:id="statAuctions" text="🔨 Phiên đấu giá: 0"
+                           style="-fx-font-size: 11; -fx-text-fill: #555;"/>
+                    <Label fx:id="statItems" text="📦 Sản phẩm: 0"
+                           style="-fx-font-size: 11; -fx-text-fill: #555;"/>
+                </VBox>
+            </VBox>
+
+            <!-- NỘI DUNG CHÍNH -->
+            <VBox spacing="20" HBox.hgrow="ALWAYS" style="-fx-padding: 30;">
+
+                <!-- TIÊU ĐỀ + SEARCH -->
+                <HBox alignment="CENTER_LEFT" spacing="15">
+                    <Label fx:id="pageTitleLabel" text="👥 Quản lý người dùng"
+                           style="-fx-font-size: 20; -fx-font-weight: bold; -fx-text-fill: #1a1a2e;"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <TextField fx:id="searchField" promptText="🔍 Tìm kiếm..."
+                               prefWidth="220"
+                               style="-fx-background-radius: 20; -fx-border-radius: 20;
+                                      -fx-border-color: #ddd; -fx-padding: 7 14; -fx-font-size: 12;"/>
+                </HBox>
+
+                <!-- PANEL NGƯỜI DÙNG -->
+                <VBox fx:id="userPane" VBox.vgrow="ALWAYS" spacing="0"
+                      style="-fx-background-color: white; -fx-background-radius: 12;
+                             -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 10, 0, 0, 3);">
+                    <TableView fx:id="userTable" VBox.vgrow="ALWAYS"
+                               style="-fx-background-color: transparent;">
+                        <columns>
+                            <TableColumn fx:id="userNameCol" text="Họ tên" prefWidth="180"/>
+                            <TableColumn fx:id="userEmailCol" text="Email" prefWidth="200"/>
+                            <TableColumn fx:id="userRoleCol" text="Vai trò" prefWidth="100"/>
+                            <TableColumn fx:id="userStatusCol" text="Trạng thái" prefWidth="110"/>
+                            <TableColumn fx:id="userActionCol" text="Thao tác" prefWidth="180"/>
+                        </columns>
+                    </TableView>
+                </VBox>
+
+                <!-- PANEL PHIÊN ĐẤU GIÁ -->
+                <VBox fx:id="auctionPane" VBox.vgrow="ALWAYS" spacing="0"
+                      managed="false" visible="false"
+                      style="-fx-background-color: white; -fx-background-radius: 12;
+                             -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 10, 0, 0, 3);">
+                    <TableView fx:id="auctionTable" VBox.vgrow="ALWAYS"
+                               style="-fx-background-color: transparent;">
+                        <columns>
+                            <TableColumn fx:id="aucIdCol" text="ID" prefWidth="100"/>
+                            <TableColumn fx:id="aucItemCol" text="Sản phẩm" prefWidth="200"/>
+                            <TableColumn fx:id="aucPriceCol" text="Giá hiện tại" prefWidth="130"/>
+                            <TableColumn fx:id="aucStatusCol" text="Trạng thái" prefWidth="110"/>
+                            <TableColumn fx:id="aucActionCol" text="Thao tác" prefWidth="130"/>
+                        </columns>
+                    </TableView>
+                </VBox>
+
+                <!-- PANEL SẢN PHẨM -->
+                <VBox fx:id="itemPane" VBox.vgrow="ALWAYS" spacing="0"
+                      managed="false" visible="false"
+                      style="-fx-background-color: white; -fx-background-radius: 12;
+                             -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 10, 0, 0, 3);">
+                    <TableView fx:id="itemTable" VBox.vgrow="ALWAYS"
+                               style="-fx-background-color: transparent;">
+                        <columns>
+                            <TableColumn fx:id="itemNameCol2" text="Tên sản phẩm" prefWidth="200"/>
+                            <TableColumn fx:id="itemSellerCol" text="Người bán" prefWidth="160"/>
+                            <TableColumn fx:id="itemPriceCol" text="Giá khởi điểm" prefWidth="130"/>
+                            <TableColumn fx:id="itemStatusCol2" text="Trạng thái" prefWidth="100"/>
+                            <TableColumn fx:id="itemActionCol2" text="Thao tác" prefWidth="130"/>
+                        </columns>
+                    </TableView>
+                </VBox>
+
+            </VBox>
+        </HBox>
+    </center>
+</BorderPane>

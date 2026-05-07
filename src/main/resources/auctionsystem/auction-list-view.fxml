@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.text.*?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml/1"
+            xmlns="http://javafx.com/javafx/21"
+            fx:controller="com.auction.auctionsystem.AuctionListController"
+            prefWidth="1100" prefHeight="700"
+            style="-fx-background-color: #f0f2f5;">
+
+    <!-- NAVBAR -->
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="20"
+              style="-fx-background-color: #1a1a2e; -fx-padding: 14 24;">
+            <Label text="🔨 Đấu Giá Trực Tuyến"
+                   style="-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: white;"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label text="Xin chào 👋"
+                   style="-fx-font-size: 13; -fx-text-fill: #aaa;"/>
+            <Button text="Đăng xuất"
+                    onAction="#handleLogout"
+                    style="-fx-background-color: transparent;
+                           -fx-text-fill: #f0a500;
+                           -fx-font-size: 12;
+                           -fx-cursor: hand;
+                           -fx-border-color: #f0a500;
+                           -fx-border-radius: 4;
+                           -fx-padding: 5 12;"/>
+        </HBox>
+    </top>
+
+    <!-- NỘI DUNG CHÍNH -->
+    <center>
+        <VBox spacing="20" style="-fx-padding: 30;">
+
+            <!-- Tiêu đề + tìm kiếm -->
+            <HBox alignment="CENTER_LEFT" spacing="15">
+                <Label text="Danh sách phiên đấu giá"
+                       style="-fx-font-size: 22; -fx-font-weight: bold; -fx-text-fill: #1a1a2e;"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <TextField fx:id="searchField"
+                           promptText="🔍  Tìm kiếm sản phẩm..."
+                           prefWidth="250"
+                           style="-fx-background-radius: 20;
+                                  -fx-border-radius: 20;
+                                  -fx-border-color: #ddd;
+                                  -fx-padding: 8 15;
+                                  -fx-font-size: 13;"/>
+            </HBox>
+
+            <!-- Tabs -->
+            <HBox spacing="10">
+                <Button text="🟢 Tất cả"
+                        onAction="#filterAll"
+                        style="-fx-background-color: #1a1a2e; -fx-text-fill: white;
+                               -fx-background-radius: 20; -fx-padding: 6 16; -fx-cursor: hand;"/>
+                <Button text="⚡ Đang diễn ra"
+                        onAction="#filterRunning"
+                        style="-fx-background-color: white; -fx-text-fill: #333;
+                               -fx-background-radius: 20; -fx-padding: 6 16;
+                               -fx-border-color: #ddd; -fx-cursor: hand;"/>
+                <Button text="⏰ Sắp bắt đầu"
+                        onAction="#filterUpcoming"
+                        style="-fx-background-color: white; -fx-text-fill: #333;
+                               -fx-background-radius: 20; -fx-padding: 6 16;
+                               -fx-border-color: #ddd; -fx-cursor: hand;"/>
+                <Button text="✅ Đã kết thúc"
+                        onAction="#filterFinished"
+                        style="-fx-background-color: white; -fx-text-fill: #333;
+                               -fx-background-radius: 20; -fx-padding: 6 16;
+                               -fx-border-color: #ddd; -fx-cursor: hand;"/>
+            </HBox>
+
+            <!-- Grid sản phẩm -->
+            <ScrollPane fitToWidth="true"
+                        style="-fx-background: transparent;
+                               -fx-background-color: transparent;">
+                <FlowPane fx:id="auctionGrid"
+                          hgap="20" vgap="20"
+                          style="-fx-padding: 10;"/>
+            </ScrollPane>
+
+        </VBox>
+    </center>
+
+</BorderPane>

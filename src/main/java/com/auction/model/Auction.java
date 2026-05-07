@@ -69,6 +69,7 @@ public class Auction {
         bidHistory.add(newBid);
         currentLeaderId   = bidderId;
         currentHighestBid = amount;
+        currentPrice      = amount;
 
         System.out.println("Dat gia thanh cong!");
         System.out.println("Dan dau: " + bidderId + " | Gia: " + amount + " VND");
@@ -90,8 +91,9 @@ public class Auction {
             System.out.println("Phien chua chay!");
             return;
         }
-        status = AuctionStatus.FINISHED;
+        // Kiểm tra có người đặt giá chưa TRƯỚC khi đổi trạng thái
         if (currentLeaderId != null) {
+            status = AuctionStatus.FINISHED;
             for (BidTransaction bid : bidHistory) {
                 if (bid.getStatus() == BidTransaction.BidStatus.ACTIVE) {
                     bid.setStatus(BidTransaction.BidStatus.WON);
@@ -119,6 +121,7 @@ public class Auction {
     public String getId()                { return id; }
     public String getItemId()            { return itemId; }
     public String getSellerId()          { return sellerId; }
+    public LocalDateTime getEndTime() { return endTime; }
     public String getCurrentLeaderId()   { return currentLeaderId; }
     public double getCurrentHighestBid() { return currentHighestBid; }
     public AuctionStatus getStatus()     { return status; }
