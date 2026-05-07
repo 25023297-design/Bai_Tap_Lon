@@ -91,8 +91,9 @@ public class Auction {
             System.out.println("Phien chua chay!");
             return;
         }
-        status = AuctionStatus.FINISHED;
+        // Kiểm tra có người đặt giá chưa TRƯỚC khi đổi trạng thái
         if (currentLeaderId != null) {
+            status = AuctionStatus.FINISHED;
             for (BidTransaction bid : bidHistory) {
                 if (bid.getStatus() == BidTransaction.BidStatus.ACTIVE) {
                     bid.setStatus(BidTransaction.BidStatus.WON);

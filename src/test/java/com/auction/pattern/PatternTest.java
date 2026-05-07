@@ -4,6 +4,7 @@ import com.auction.model.Auction;
 import com.auction.model.item.Electronics;
 import com.auction.model.user.Bidder;
 import com.auction.model.user.Seller;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -16,6 +17,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @DisplayName("AuctionManager - Kiểm tra Singleton Pattern")
 class AuctionManagerTest {
+
+    @BeforeEach
+    void resetSingleton() {
+        // Reset Singleton trước mỗi test để tránh state bị ô nhiễm giữa các test
+        AuctionManager.resetForTesting();
+    }
 
     @Test
     @DisplayName("getInstance() nhiều lần → cùng 1 object")
