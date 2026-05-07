@@ -47,7 +47,7 @@ public class Auction implements Serializable {
 
     public synchronized boolean placeBid(String bidderId, double amount) {
 
-        if (status != AuctionStatus.OPEN) {
+        if (status != AuctionStatus.RUNNING) {
             System.out.println("Loi: Phien khong dang chay! Trang thai: " + status);
             return false;
         }
