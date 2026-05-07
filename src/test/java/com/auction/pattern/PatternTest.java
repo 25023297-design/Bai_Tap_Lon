@@ -20,8 +20,8 @@ class AuctionManagerTest {
 
     @BeforeEach
     void resetSingleton() {
-        // Reset Singleton trước mỗi test để tránh state bị ô nhiễm giữa các test
-        AuctionManager.resetForTesting();
+        // Lấy instance trước rồi mới gọi hàm reset
+        AuctionManager.getInstance().resetForTesting();
     }
 
     @Test
