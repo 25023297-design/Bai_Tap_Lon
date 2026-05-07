@@ -1,7 +1,8 @@
 package com.auction.model;
 
-public class BidTransaction extends Entity {
+import java.io.Serializable;
 
+public class BidTransaction implements Serializable {
     public enum BidStatus {
         ACTIVE,
         OUTBID,
@@ -22,7 +23,6 @@ public class BidTransaction extends Entity {
         this.status    = BidStatus.ACTIVE;
     }
 
-    @Override
     public String getInfo() {
         return "Nguoi dat: " + bidderId
                 + " | Gia: " + amount + " VND"
