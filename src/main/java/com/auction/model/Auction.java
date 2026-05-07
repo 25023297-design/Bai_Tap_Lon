@@ -4,9 +4,9 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.io.Serializable;
 
-public class Auction {
-
+public class Auction implements Serializable {
     public enum AuctionStatus {
         OPEN,
         RUNNING,
@@ -46,14 +46,17 @@ public class Auction {
     }
 
     public synchronized boolean placeBid(String bidderId, double amount) {
-        if (status != AuctionStatus.RUNNING) {
+
+        if (status != AuctionStatus.OPEN) {
             System.out.println("Loi: Phien khong dang chay! Trang thai: " + status);
             return false;
         }
+
         if (LocalDateTime.now().isAfter(endTime)) {
             System.out.println("Loi: Phien da het thoi gian!");
             return false;
         }
+
         if (amount <= currentHighestBid) {
             System.out.println("Loi: Gia phai cao hon " + currentHighestBid + " VND");
             return false;
@@ -67,13 +70,14 @@ public class Auction {
 
         BidTransaction newBid = new BidTransaction(bidderId, id, amount);
         bidHistory.add(newBid);
-        currentLeaderId   = bidderId;
+
+        currentLeaderId = bidderId;
         currentHighestBid = amount;
-        currentPrice      = amount;
+        currentPrice = amount;
 
         System.out.println("Dat gia thanh cong!");
         System.out.println("Dan dau: " + bidderId + " | Gia: " + amount + " VND");
-        // ANTI-SNIPING: neu bid trong 30 giay cuoi → gia han them 60 giay
+
         long secondsLeft = java.time.Duration.between(
                 LocalDateTime.now(), endTime).getSeconds();
 
@@ -81,8 +85,9 @@ public class Auction {
             endTime = endTime.plusSeconds(60);
             System.out.println("Anti-sniping! Gia han them 60 giay → Ket thuc luc: " + endTime);
         }
-        //Thong bao toi tat ca nguoi dang xem
+
         notifyObservers(bidderId, amount);
+
         return true;
     }
 

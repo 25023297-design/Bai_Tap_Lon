@@ -4,6 +4,7 @@ import java.net.*;
 import java.io.*;
 import java.io.ObjectInputStream;
 import com.auction.model.BidTransaction;
+import com.auction.database.BidDatabase;
 
 public class ClientHandler implements Runnable {
     private Socket socket;
@@ -40,8 +41,13 @@ public class ClientHandler implements Runnable {
                             bid.getBidderId(),
                             bid.getAmount()
                     );
+                    System.out.println("OK = " + ok);
 
                     if (ok) {
+                        System.out.println("TOI SAP SAVE");
+
+                        BidDatabase.saveBid(bid);
+
                         System.out.println("Gia moi: " + AuctionServer.auction.getCurrentPrice());
 
                         for (ClientHandler client : AuctionServer.clients) {
