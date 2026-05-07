@@ -16,5 +16,5 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Build project
-        run: mvn clean install -Dmaven.test.skip=true
+      - name: Skip tests completely
+        run: mvn clean compile
