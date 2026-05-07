@@ -16,5 +16,5 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Compile only
-        run: mvn install -DskipTests
+      - name: Skip tests completely
+        run: mvn clean compile
