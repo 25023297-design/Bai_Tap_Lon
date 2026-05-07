@@ -17,4 +17,4 @@ jobs:
           java-version: 21
 
       - name: Compile only
-        run: mvn clean compile
+        run: mvn install -DskipTests
