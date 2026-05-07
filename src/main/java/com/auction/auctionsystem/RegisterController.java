@@ -8,6 +8,7 @@ import javafx.stage.Stage;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import com.auction.storage.UserStorage;
 
 public class RegisterController {
 
@@ -19,7 +20,7 @@ public class RegisterController {
     @FXML private Label errorLabel;
     @FXML private Label loginLink;
 
-    public static List<String[]> userList = new ArrayList<>();
+    public static List<String[]> userList = UserStorage.loadUsers();
 
     @FXML
     public void initialize() {
@@ -61,6 +62,7 @@ public class RegisterController {
         }
 
         userList.add(new String[]{name, email, password, role});
+        UserStorage.saveUsers(userList);
 
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle("Thanh cong");
