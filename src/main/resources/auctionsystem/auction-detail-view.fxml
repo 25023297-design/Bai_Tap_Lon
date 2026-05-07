@@ -7,7 +7,7 @@
 
 <BorderPane xmlns:fx="http://javafx.com/fxml/1"
             xmlns="http://javafx.com/javafx/21"
-            fx:controller="com.auction.auctionsystem.AuctionDetailController"
+            fx:controller="com.auction.AuctionDetailController"
             prefWidth="1100" prefHeight="700"
             style="-fx-background-color: #f0f2f5;">
 

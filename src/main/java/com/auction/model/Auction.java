@@ -69,6 +69,7 @@ public class Auction {
         bidHistory.add(newBid);
         currentLeaderId   = bidderId;
         currentHighestBid = amount;
+        currentPrice      = amount;
 
         System.out.println("Dat gia thanh cong!");
         System.out.println("Dan dau: " + bidderId + " | Gia: " + amount + " VND");

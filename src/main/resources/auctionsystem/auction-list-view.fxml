@@ -21,6 +21,7 @@
             <Label text="Xin chào 👋"
                    style="-fx-font-size: 13; -fx-text-fill: #aaa;"/>
             <Button text="Đăng xuất"
+                    onAction="#handleLogout"
                     style="-fx-background-color: transparent;
                            -fx-text-fill: #f0a500;
                            -fx-font-size: 12;
@@ -53,17 +54,21 @@
             <!-- Tabs -->
             <HBox spacing="10">
                 <Button text="🟢 Tất cả"
+                        onAction="#filterAll"
                         style="-fx-background-color: #1a1a2e; -fx-text-fill: white;
                                -fx-background-radius: 20; -fx-padding: 6 16; -fx-cursor: hand;"/>
                 <Button text="⚡ Đang diễn ra"
+                        onAction="#filterRunning"
                         style="-fx-background-color: white; -fx-text-fill: #333;
                                -fx-background-radius: 20; -fx-padding: 6 16;
                                -fx-border-color: #ddd; -fx-cursor: hand;"/>
                 <Button text="⏰ Sắp bắt đầu"
+                        onAction="#filterUpcoming"
                         style="-fx-background-color: white; -fx-text-fill: #333;
                                -fx-background-radius: 20; -fx-padding: 6 16;
                                -fx-border-color: #ddd; -fx-cursor: hand;"/>
                 <Button text="✅ Đã kết thúc"
+                        onAction="#filterFinished"
                         style="-fx-background-color: white; -fx-text-fill: #333;
                                -fx-background-radius: 20; -fx-padding: 6 16;
                                -fx-border-color: #ddd; -fx-cursor: hand;"/>

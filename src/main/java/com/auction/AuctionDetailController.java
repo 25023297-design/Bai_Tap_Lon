@@ -25,6 +25,8 @@ public class AuctionDetailController {
     @FXML private Label categoryLabel;
     @FXML private Label sellerLabel;
     @FXML private Label startPriceLabel;
+    @FXML private Label startTimeLabel;
+    @FXML private Label endTimeLabel;
     @FXML private Label descriptionLabel;
     @FXML private TextField bidField;
     @FXML private Button backButton;
@@ -146,7 +148,7 @@ public class AuctionDetailController {
         backButton.setOnAction(event -> {
             try {
                 FXMLLoader loader = new FXMLLoader(
-                        getClass().getResource("auction-list-view.fxml")
+                        getClass().getResource("/auctionsystem/auction-list-view.fxml")
                 );
                 Scene scene = new Scene(loader.load(), 1100, 700);
                 Stage stage = (Stage) backButton.getScene().getWindow();
