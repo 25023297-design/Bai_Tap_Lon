@@ -18,7 +18,7 @@ public class AuctionServer {
     public static void main(String[] args) {
         try {
             ServerSocket server = new ServerSocket(1234);
-            System.out.println("Server đang chạy...");
+            System.out.println("Server dang chay...");
 
             while (true) {
                 Socket socket = server.accept();
