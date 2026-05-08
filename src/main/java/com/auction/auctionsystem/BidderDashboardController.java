@@ -196,10 +196,20 @@ public class BidderDashboardController {
             autoBidMsg.setStyle("-fx-font-size: 11; -fx-text-fill: #f87171;");
         }
     }
-
     @FXML
     private void goToAuctionList() {
-        navigate("/auctionsystem/auction-list-view.fxml", 1100, 700);
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource("/auctionsystem/auction-list-view.fxml"));
+            Scene scene = new Scene(loader.load(), 1100, 700);
+            AuctionListController ctrl = loader.getController();
+            ctrl.setBidder(currentBidder);   // ← thêm dòng này
+            Stage stage = (Stage) welcomeLabel.getScene().getWindow();
+            stage.setScene(scene);
+            stage.show();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 
     @FXML
