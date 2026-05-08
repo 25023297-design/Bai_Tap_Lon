@@ -163,6 +163,7 @@ public class AuctionListController {
         final String[] cardData = { icon, name, price, timerText, statusKey,
                 category, "Seller #" + auction.getSellerId(), description };
 
+        final Auction finalAuction = auction;
         detailBtn.setOnAction(event -> {
             try {
                 FXMLLoader loader = new FXMLLoader(
@@ -170,6 +171,9 @@ public class AuctionListController {
                 Scene scene = new Scene(loader.load(), 1200, 750);
                 AuctionDetailController ctrl = loader.getController();
                 ctrl.setData(cardData);
+                // ← truyền bidder và auction để detail giữ được context
+                if (currentBidder != null) ctrl.setBidder(currentBidder);
+                ctrl.setAuction(finalAuction);
                 Stage stage = (Stage) detailBtn.getScene().getWindow();
                 stage.setScene(scene);
                 stage.show();

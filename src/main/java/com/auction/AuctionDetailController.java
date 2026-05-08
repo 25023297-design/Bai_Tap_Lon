@@ -1,5 +1,8 @@
 package com.auction;
 
+import com.auction.model.Auction;
+import com.auction.model.user.Bidder;
+import com.auction.auctionsystem.AuctionListController;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -50,6 +53,10 @@ public class AuctionDetailController {
     private Timeline countdown;
     private XYChart.Series<String, Number> priceSeries;
 
+    // ── State: giữ Bidder xuyên suốt để truyền về khi back ──
+    private Bidder   currentBidder;
+    private Auction  currentAuction;
+
     private static final DateTimeFormatter TIME_FMT =
             DateTimeFormatter.ofPattern("HH:mm:ss");
 
@@ -62,12 +69,13 @@ public class AuctionDetailController {
         loadMockBidHistory();
     }
 
+    // ── PUBLIC API ────────────────────────────────────────────────────────
+
     public void setData(String[] item) {
         productIcon.setText(item[0]);
         productName.setText(item[1]);
-        try {
-            currentPrice = Long.parseLong(item[2].replaceAll("[^0-9]", ""));
-        } catch (Exception ignored) {}
+        try { currentPrice = Long.parseLong(item[2].replaceAll("[^0-9]", "")); }
+        catch (Exception ignored) {}
         currentPriceLabel.setText(formatPrice(currentPrice));
 
         if (categoryLabel    != null && item.length > 5) categoryLabel.setText("📦 " + item[5]);
@@ -108,14 +116,23 @@ public class AuctionDetailController {
         }
     }
 
-    // ── TABLE ────────────────────────────────────────────────────────────
+    /** Nhận Bidder từ AuctionListController để giữ xuyên suốt */
+    public void setBidder(Bidder bidder) {
+        this.currentBidder = bidder;
+    }
+
+    /** Nhận Auction object để ghi bid thực vào history */
+    public void setAuction(Auction auction) {
+        this.currentAuction = auction;
+    }
+
+    // ── TABLE ─────────────────────────────────────────────────────────────
 
     private void setupTable() {
         bidderCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue()[0]));
         priceCol .setCellValueFactory(d -> new SimpleStringProperty(d.getValue()[1]));
         timeCol  .setCellValueFactory(d -> new SimpleStringProperty(d.getValue()[2]));
 
-        // Hàng đầu (giá cao nhất) highlight vàng nhạt
         bidHistoryTable.setRowFactory(tv -> {
             TableRow<String[]> row = new TableRow<>();
             row.styleProperty().bind(
@@ -133,7 +150,6 @@ public class AuctionDetailController {
         priceSeries.getData().clear();
         bidCount = 0;
 
-        // Thêm từ thấp → cao để chart đi lên đúng chiều
         addBidRowInternal("Phạm Thị D",   3_500_000, "09:45:00");
         addBidRowInternal("Lê Văn C",     4_000_000, "10:00:00");
         addBidRowInternal("Trần Thị B",   4_500_000, "10:15:00");
@@ -142,17 +158,14 @@ public class AuctionDetailController {
     }
 
     private void addBidRowInternal(String bidder, long amount, String time) {
-        // Bảng: mới nhất lên đầu
-        bidHistoryTable.getItems().add(0,
-                new String[]{ bidder, formatPrice(amount), time });
+        bidHistoryTable.getItems().add(0, new String[]{ bidder, formatPrice(amount), time });
         bidCount++;
-        // Chart: thêm cuối → đường đi lên
         if (priceSeries.getData().size() >= 20)
             priceSeries.getData().remove(0);
         priceSeries.getData().add(new XYChart.Data<>(time, amount));
     }
 
-    // ── CHART ────────────────────────────────────────────────────────────
+    // ── CHART ─────────────────────────────────────────────────────────────
 
     private void setupChart() {
         priceSeries = new XYChart.Series<>();
@@ -164,44 +177,35 @@ public class AuctionDetailController {
         yAxis.setForceZeroInRange(false);
 
         Platform.runLater(() -> {
-            // Đường line màu đỏ
             bidChart.lookupAll(".chart-series-line").forEach(n ->
                     n.setStyle("-fx-stroke: #e53935; -fx-stroke-width: 2.5px;"));
-            // Điểm tròn màu đỏ
             bidChart.lookupAll(".chart-line-symbol").forEach(n ->
                     n.setStyle("-fx-background-color: #e53935, white;" +
                             "-fx-background-insets: 0, 2;" +
                             "-fx-background-radius: 6px; -fx-padding: 5px;"));
-            // Nền plot trắng sáng
             if (bidChart.lookup(".chart-plot-background") != null)
                 bidChart.lookup(".chart-plot-background")
                         .setStyle("-fx-background-color: #fafafa;");
-            // Grid line nhạt
             bidChart.lookupAll(".chart-horizontal-grid-lines").forEach(n ->
                     n.setStyle("-fx-stroke: #eeeeee;"));
         });
     }
 
-    // ── COUNTDOWN ────────────────────────────────────────────────────────
+    // ── COUNTDOWN ─────────────────────────────────────────────────────────
 
     private void startCountdown() {
         countdown = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
             if (secondsLeft > 0) {
                 secondsLeft--;
-                int h = secondsLeft / 3600;
-                int m = (secondsLeft % 3600) / 60;
-                int s = secondsLeft % 60;
+                int h = secondsLeft / 3600, m = (secondsLeft % 3600) / 60, s = secondsLeft % 60;
                 countdownLabel.setText(String.format("%02d:%02d:%02d", h, m, s));
                 if (secondsLeft <= 60)
-                    countdownLabel.setStyle(
-                            "-fx-font-size: 20; -fx-font-weight: bold; -fx-text-fill: #e53935;");
+                    countdownLabel.setStyle("-fx-font-size: 20; -fx-font-weight: bold; -fx-text-fill: #e53935;");
                 else if (secondsLeft <= 300)
-                    countdownLabel.setStyle(
-                            "-fx-font-size: 20; -fx-font-weight: bold; -fx-text-fill: #f97316;");
+                    countdownLabel.setStyle("-fx-font-size: 20; -fx-font-weight: bold; -fx-text-fill: #f97316;");
             } else {
                 countdownLabel.setText("Đã kết thúc");
-                countdownLabel.setStyle(
-                        "-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #aaa;");
+                countdownLabel.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #aaa;");
                 countdown.stop();
             }
         }));
@@ -209,7 +213,7 @@ public class AuctionDetailController {
         countdown.play();
     }
 
-    // ── BACK ─────────────────────────────────────────────────────────────
+    // ── BACK — QUAN TRỌNG: truyền currentBidder về AuctionList ───────────
 
     private void setupBackButton() {
         backButton.setOnAction(event -> {
@@ -218,8 +222,12 @@ public class AuctionDetailController {
                 FXMLLoader loader = new FXMLLoader(
                         getClass().getResource("/auctionsystem/auction-list-view.fxml"));
                 Scene scene = new Scene(loader.load(), 1100, 700);
+                // ← Truyền bidder về list để list có thể truyền tiếp lên dashboard
+                AuctionListController ctrl = loader.getController();
+                if (currentBidder != null) ctrl.setBidder(currentBidder);
                 Stage stage = (Stage) backButton.getScene().getWindow();
-                stage.setScene(scene); stage.show();
+                stage.setScene(scene);
+                stage.show();
             } catch (IOException e) { e.printStackTrace(); }
         });
     }
@@ -238,26 +246,37 @@ public class AuctionDetailController {
                 return;
             }
 
+            // Kiểm tra số dư nếu có bidder
+            if (currentBidder != null && currentBidder.getBalance() < bidAmount) {
+                showError("⚠️ Số dư không đủ! Hiện có: " + formatPrice((long) currentBidder.getBalance()));
+                return;
+            }
+
             currentPrice = bidAmount;
             currentPriceLabel.setText(formatPrice(currentPrice));
 
             String time = LocalTime.now().format(TIME_FMT);
-            addBidRowInternal("Bạn 🏆", bidAmount, time);
+            String bidderName = currentBidder != null ? currentBidder.getFullName() + " 🏆" : "Bạn 🏆";
+            addBidRowInternal(bidderName, bidAmount, time);
             updateBidCount();
+
+            // Ghi bid vào Auction thực (để dashboard nhận)
+            if (currentAuction != null) {
+                String bidderId = currentBidder != null ? currentBidder.getId() : "guest";
+                currentAuction.placeBid(bidderId, bidAmount);
+            }
 
             bidField.clear();
             bidErrorLabel.setText("✅ Đặt giá thành công! Bạn đang dẫn đầu.");
             bidErrorLabel.setStyle("-fx-text-fill: #2e7d32; -fx-font-size: 11;");
 
-            // Flash giá xanh 1.5 giây rồi về cam
-            currentPriceLabel.setStyle(
-                    "-fx-font-size: 26; -fx-font-weight: bold; -fx-text-fill: #2e7d32;");
+            // Flash xanh → cam
+            currentPriceLabel.setStyle("-fx-font-size: 26; -fx-font-weight: bold; -fx-text-fill: #2e7d32;");
             new Timeline(new KeyFrame(Duration.seconds(1.5), e ->
-                    currentPriceLabel.setStyle(
-                            "-fx-font-size: 26; -fx-font-weight: bold; -fx-text-fill: #e67e00;")
+                    currentPriceLabel.setStyle("-fx-font-size: 26; -fx-font-weight: bold; -fx-text-fill: #e67e00;")
             )).play();
 
-            // Tô điểm mới nhất trên chart màu xanh
+            // Highlight điểm mới trên chart
             Platform.runLater(() -> {
                 if (!priceSeries.getData().isEmpty()) {
                     XYChart.Data<String, Number> latest =
@@ -288,9 +307,7 @@ public class AuctionDetailController {
         if (bidCountLabel2 != null) bidCountLabel2.setText(text);
     }
 
-    private String formatPrice(long price) {
-        return String.format("%,d đ", price);
-    }
+    private String formatPrice(long price) { return String.format("%,d đ", price); }
 
     private int timeToSeconds(String time) {
         try {
