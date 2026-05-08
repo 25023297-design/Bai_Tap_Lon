@@ -18,6 +18,13 @@
             <Label text="🔨 Đấu Giá Trực Tuyến"
                    style="-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: white;"/>
             <Region HBox.hgrow="ALWAYS"/>
+            <Button text="📊 Dashboard"
+                    onAction="#goToDashboard"
+                    style="-fx-background-color: transparent;
+                           -fx-text-fill: #aaa;
+                           -fx-font-size: 12;
+                           -fx-cursor: hand;
+                           -fx-padding: 5 12;"/>
             <Label text="Xin chào 👋"
                    style="-fx-font-size: 13; -fx-text-fill: #aaa;"/>
             <Button text="Đăng xuất"
