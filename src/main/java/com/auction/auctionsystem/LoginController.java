@@ -86,8 +86,13 @@ public class LoginController {
 
             } else {
                 FXMLLoader loader = new FXMLLoader(
-                        getClass().getResource("/auctionsystem/auction-list-view.fxml"));
-                stage.setScene(new Scene(loader.load(), 1100, 700));
+                        getClass().getResource("/auctionsystem/bidder-dashboard-view.fxml"));
+                Scene scene = new Scene(loader.load(), 1200, 750);
+                stage.setScene(scene);
+                BidderDashboardController ctrl = loader.getController();
+                com.auction.model.user.Bidder bidder =
+                        new com.auction.model.user.Bidder(email, password, email, name, 50_000_000);
+                ctrl.setBidder(bidder);
             }
             stage.show();
         } catch (IOException e) {

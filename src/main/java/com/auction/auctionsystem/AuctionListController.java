@@ -1,6 +1,9 @@
 package com.auction.auctionsystem;
 
 import com.auction.AuctionDetailController;
+import com.auction.model.Auction;
+import com.auction.model.item.Item;
+import com.auction.pattern.AuctionManager;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
@@ -9,167 +12,174 @@ import javafx.scene.layout.*;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.stage.Stage;
+
 import java.io.IOException;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 
 public class AuctionListController {
 
     @FXML private FlowPane auctionGrid;
     @FXML private TextField searchField;
 
-    private String[][] mockData = {
-            {"🏺", "Bình cổ đời Thanh", "5,000,000 đ", "02:30:00", "RUNNING",
-                    "Cổ vật", "Nguyễn Văn A", "Bình cổ đời Thanh thế kỷ 18, còn nguyên vẹn, có giá trị lịch sử cao."},
-            {"💎", "Nhẫn kim cương", "15,000,000 đ", "01:15:00", "RUNNING",
-                    "Trang sức", "Trần Thị B", "Nhẫn kim cương 1 carat, chứng nhận GIA, vàng 18K nguyên chất."},
-            {"🖼️", "Tranh sơn dầu", "8,000,000 đ", "00:45:00", "RUNNING",
-                    "Nghệ thuật", "Lê Văn C", "Tranh sơn dầu phong cảnh Việt Nam, kích thước 80x60cm."},
-            {"🚗", "Xe Mercedes cổ", "120,000,000 đ", "03:00:00", "RUNNING",
-                    "Xe cộ", "Phạm Văn D", "Mercedes W123 đời 1985, máy móc hoạt động tốt, nội thất nguyên bản."},
-            {"⌚", "Đồng hồ Rolex", "45,000,000 đ", "00:20:00", "RUNNING",
-                    "Đồng hồ", "Hoàng Thị E", "Rolex Submariner date 2020, full box & papers."},
-            {"📱", "iPhone 15 Pro Max", "25,000,000 đ", "Sắp bắt đầu", "UPCOMING",
-                    "Điện tử", "Vũ Văn F", "iPhone 15 Pro Max 256GB Natural Titanium, seal, bảo hành Apple 1 năm."},
-            {"🎸", "Guitar Gibson", "12,000,000 đ", "Sắp bắt đầu", "UPCOMING",
-                    "Nhạc cụ", "Đặng Thị G", "Gibson Les Paul Standard 2019, màu Honey Burst, kèm case gốc."},
-            {"💻", "MacBook Pro M3", "35,000,000 đ", "Đã kết thúc", "FINISHED",
-                    "Điện tử", "Bùi Văn H", "MacBook Pro 14 inch M3 Pro, 18GB RAM, 512GB SSD, màu Space Black."},
-    };
+    // Icon theo loại sản phẩm
+    private static final java.util.Map<String, String> CATEGORY_ICONS = java.util.Map.of(
+            "Electronics", "💻",
+            "Art",         "🖼️",
+            "Vehicle",     "🚗"
+    );
 
     @FXML
     public void initialize() {
-        loadAuctionCards();
-        searchField.textProperty().addListener((observable, oldValue, newValue) -> {
-            filterCards(newValue);
-        });
+        loadAuctionCards(null, null);
+        searchField.textProperty().addListener((obs, o, n) -> loadAuctionCards(n, null));
     }
 
-    @FXML
-    private void handleLogout() {
-        try {
-            FXMLLoader loader = new FXMLLoader(
-                    getClass().getResource("/auctionsystem/login-view.fxml")
-            );
-            Scene scene = new Scene(loader.load(), 900, 600);
-            Stage stage = (Stage) searchField.getScene().getWindow();
-            stage.setScene(scene);
-            stage.show();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-    }
+    @FXML private void handleLogout() { navigate("/auctionsystem/login-view.fxml", 900, 600); }
+    @FXML private void filterAll()      { loadAuctionCards(searchField.getText(), null); }
+    @FXML private void filterRunning()  { loadAuctionCards(searchField.getText(), Auction.AuctionStatus.RUNNING); }
+    @FXML private void filterUpcoming() { loadAuctionCards(searchField.getText(), Auction.AuctionStatus.OPEN); }
+    @FXML private void filterFinished() { loadAuctionCards(searchField.getText(), Auction.AuctionStatus.FINISHED); }
 
-    @FXML
-    private void filterAll() { loadAuctionCards(); }
-
-    @FXML
-    private void filterRunning() {
+    /** Load cards từ AuctionManager thật, lọc theo keyword và status */
+    private void loadAuctionCards(String keyword, Auction.AuctionStatus filterStatus) {
         auctionGrid.getChildren().clear();
-        for (String[] item : mockData)
-            if (item[4].equals("RUNNING"))
-                auctionGrid.getChildren().add(createCard(item));
-    }
 
-    @FXML
-    private void filterUpcoming() {
-        auctionGrid.getChildren().clear();
-        for (String[] item : mockData)
-            if (item[4].equals("UPCOMING"))
-                auctionGrid.getChildren().add(createCard(item));
-    }
+        List<Auction> auctions = AuctionManager.getInstance().getAuctions();
+        List<Item>    items    = AuctionManager.getInstance().getItems();
 
-    @FXML
-    private void filterFinished() {
-        auctionGrid.getChildren().clear();
-        for (String[] item : mockData)
-            if (item[4].equals("FINISHED"))
-                auctionGrid.getChildren().add(createCard(item));
-    }
+        String kw = (keyword == null) ? "" : keyword.toLowerCase().trim();
 
-    private void loadAuctionCards() {
-        auctionGrid.getChildren().clear();
-        for (String[] item : mockData) {
-            auctionGrid.getChildren().add(createCard(item));
-        }
-    }
+        List<VBox> cards = new ArrayList<>();
+        for (Auction auction : auctions) {
+            // Tìm item tương ứng
+            Item item = items.stream()
+                    .filter(i -> i.getId().equals(auction.getItemId()))
+                    .findFirst().orElse(null);
 
-    private void filterCards(String keyword) {
-        auctionGrid.getChildren().clear();
-        String lowerKeyword = keyword.toLowerCase().trim();
+            // Lọc theo status
+            if (filterStatus != null && auction.getStatus() != filterStatus) continue;
 
-        for (String[] item : mockData) {
-            if (lowerKeyword.isEmpty() ||
-                    item[1].toLowerCase().contains(lowerKeyword) ||
-                    item[5].toLowerCase().contains(lowerKeyword)) {
-                auctionGrid.getChildren().add(createCard(item));
-            }
+            // Lọc theo keyword
+            String itemName = (item != null) ? item.getName() : "Sản phẩm #" + auction.getItemId();
+            String category = (item != null) ? item.getClass().getSimpleName() : "Khác";
+            if (!kw.isEmpty()
+                    && !itemName.toLowerCase().contains(kw)
+                    && !category.toLowerCase().contains(kw)) continue;
+
+            cards.add(createCard(auction, item));
         }
 
-        if (auctionGrid.getChildren().isEmpty()) {
-            Label noResult = new Label("Khong tim thay san pham nao!");
-            noResult.setStyle("-fx-font-size: 16; -fx-text-fill: #888; -fx-padding: 40;");
+        if (cards.isEmpty()) {
+            Label noResult = new Label(auctions.isEmpty()
+                    ? "Chưa có phiên đấu giá nào.\nSeller hãy đăng sản phẩm!"
+                    : "Không tìm thấy sản phẩm nào!");
+            noResult.setWrapText(true);
+            noResult.setStyle("-fx-font-size: 15; -fx-text-fill: #888; -fx-padding: 60; -fx-text-alignment: center;");
             auctionGrid.getChildren().add(noResult);
+        } else {
+            auctionGrid.getChildren().addAll(cards);
         }
     }
 
-    private VBox createCard(String[] item) {
+    private VBox createCard(Auction auction, Item item) {
+        String category = (item != null) ? item.getClass().getSimpleName() : "Khác";
+        String icon     = CATEGORY_ICONS.getOrDefault(category, "📦");
+        String name     = (item != null) ? item.getName() : "Sản phẩm #" + auction.getItemId();
+        String price    = String.format("%,.0f đ", auction.getCurrentHighestBid());
+        String description = (item != null) ? item.getDescription() : "";
+
+        // Tính countdown
+        String timerText;
+        String statusKey;
+        switch (auction.getStatus()) {
+            case RUNNING -> {
+                long secs = Duration.between(LocalDateTime.now(), auction.getEndTime()).getSeconds();
+                if (secs > 0) {
+                    long h = secs / 3600, m = (secs % 3600) / 60, s = secs % 60;
+                    timerText = String.format("%02d:%02d:%02d", h, m, s);
+                } else {
+                    timerText = "Hết giờ";
+                }
+                statusKey = "RUNNING";
+            }
+            case OPEN -> { timerText = "Sắp bắt đầu"; statusKey = "UPCOMING"; }
+            case FINISHED, PAID -> { timerText = "Đã kết thúc"; statusKey = "FINISHED"; }
+            default -> { timerText = auction.getStatus().toString(); statusKey = "FINISHED"; }
+        }
+
+        // Build card
         VBox card = new VBox(10);
         card.setPrefWidth(220);
         card.setPadding(new Insets(20));
         card.setAlignment(Pos.CENTER);
         card.setStyle(
-                "-fx-background-color: white;" +
-                        "-fx-background-radius: 12;" +
-                        "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 10, 0, 0, 3);"
+                "-fx-background-color: #12122a;" +
+                        "-fx-background-radius: 14;" +
+                        "-fx-border-color: #2a2a4a;" +
+                        "-fx-border-radius: 14;" +
+                        "-fx-border-width: 1;" +
+                        "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 12, 0, 0, 4);"
         );
 
-        Label icon = new Label(item[0]);
-        icon.setStyle("-fx-font-size: 40;");
+        Label iconLbl = new Label(icon);
+        iconLbl.setStyle("-fx-font-size: 40;");
 
-        Label name = new Label(item[1]);
-        name.setStyle("-fx-font-size: 14; -fx-font-weight: bold; -fx-text-fill: #1a1a2e;");
-        name.setWrapText(true);
+        Label nameLbl = new Label(name);
+        nameLbl.setStyle("-fx-font-size: 13; -fx-font-weight: bold; -fx-text-fill: white;");
+        nameLbl.setWrapText(true);
 
-        Label price = new Label(item[2]);
-        price.setStyle("-fx-font-size: 13; -fx-text-fill: #f0a500; -fx-font-weight: bold;");
+        Label priceLbl = new Label(price);
+        priceLbl.setStyle("-fx-font-size: 13; -fx-text-fill: #f0a500; -fx-font-weight: bold;");
 
-        Label timer = new Label("⏱ " + item[3]);
-        timer.setStyle("-fx-font-size: 11; -fx-text-fill: #888;");
+        Label timerLbl = new Label("⏱ " + timerText);
+        timerLbl.setStyle("-fx-font-size: 11; -fx-text-fill: #555;");
 
         Label badge = new Label();
-        switch (item[4]) {
-            case "RUNNING":
+        switch (statusKey) {
+            case "RUNNING" -> {
                 badge.setText("🟢 Đang diễn ra");
-                badge.setStyle("-fx-background-color: #e8f5e9; -fx-text-fill: #2e7d32;" +
+                badge.setStyle("-fx-background-color: rgba(74,222,128,0.15); -fx-text-fill: #4ade80;" +
                         "-fx-padding: 3 10; -fx-background-radius: 10; -fx-font-size: 11;");
-                break;
-            case "UPCOMING":
+            }
+            case "UPCOMING" -> {
                 badge.setText("🔵 Sắp bắt đầu");
-                badge.setStyle("-fx-background-color: #e3f2fd; -fx-text-fill: #1565c0;" +
+                badge.setStyle("-fx-background-color: rgba(96,165,250,0.15); -fx-text-fill: #60a5fa;" +
                         "-fx-padding: 3 10; -fx-background-radius: 10; -fx-font-size: 11;");
-                break;
-            default:
+            }
+            default -> {
                 badge.setText("⚫ Đã kết thúc");
-                badge.setStyle("-fx-background-color: #f5f5f5; -fx-text-fill: #666;" +
+                badge.setStyle("-fx-background-color: #1e1e1e; -fx-text-fill: #666;" +
                         "-fx-padding: 3 10; -fx-background-radius: 10; -fx-font-size: 11;");
+            }
         }
 
-        Button bidBtn = new Button("Xem chi tiết →");
-        bidBtn.setPrefWidth(180);
-        bidBtn.setStyle(
-                "-fx-background-color: #1a1a2e; -fx-text-fill: white;" +
-                        "-fx-background-radius: 8; -fx-padding: 8; -fx-cursor: hand;" +
-                        "-fx-font-size: 12;"
+        Button detailBtn = new Button("Xem chi tiết →");
+        detailBtn.setPrefWidth(180);
+        detailBtn.setStyle(
+                "-fx-background-color: linear-gradient(to right, #f0a500, #e67e00);" +
+                        "-fx-text-fill: white; -fx-background-radius: 8;" +
+                        "-fx-padding: 8; -fx-cursor: hand; -fx-font-size: 12;"
         );
 
-        bidBtn.setOnAction(event -> {
+        // Truyền dữ liệu thật sang AuctionDetailController
+        final String[] cardData = {
+                icon, name, price, timerText, statusKey,
+                category,
+                "Seller #" + auction.getSellerId(),
+                description
+        };
+        detailBtn.setOnAction(event -> {
             try {
                 FXMLLoader loader = new FXMLLoader(
-                        getClass().getResource("/auctionsystem/auction-detail-view.fxml")
-                );
-                Scene scene = new Scene(loader.load(), 1100, 700);
-                AuctionDetailController controller = loader.getController();
-                controller.setData(item);
-                Stage stage = (Stage) bidBtn.getScene().getWindow();
+                        getClass().getResource("/auctionsystem/auction-detail-view.fxml"));
+                Scene scene = new Scene(loader.load(), 1200, 750);
+                AuctionDetailController ctrl = loader.getController();
+                ctrl.setData(cardData);
+                Stage stage = (Stage) detailBtn.getScene().getWindow();
                 stage.setScene(scene);
                 stage.show();
             } catch (IOException e) {
@@ -177,7 +187,19 @@ public class AuctionListController {
             }
         });
 
-        card.getChildren().addAll(icon, name, price, timer, badge, bidBtn);
+        card.getChildren().addAll(iconLbl, nameLbl, priceLbl, timerLbl, badge, detailBtn);
         return card;
+    }
+
+    private void navigate(String fxml, int w, int h) {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource(fxml));
+            Scene scene = new Scene(loader.load(), w, h);
+            Stage stage = (Stage) searchField.getScene().getWindow();
+            stage.setScene(scene);
+            stage.show();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 }

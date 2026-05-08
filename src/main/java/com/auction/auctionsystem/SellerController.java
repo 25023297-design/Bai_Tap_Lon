@@ -1,12 +1,10 @@
 package com.auction.auctionsystem;
 
 import com.auction.model.Auction;
-import com.auction.model.item.Art;
-import com.auction.model.item.Electronics;
 import com.auction.model.item.Item;
-import com.auction.model.item.Vehicle;
 import com.auction.model.user.Seller;
 import com.auction.pattern.AuctionManager;
+import com.auction.pattern.ItemFactory;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -107,7 +105,7 @@ public class SellerController {
         alert.setHeaderText("Thống kê doanh thu");
         alert.setContentText(
                 "Tổng sản phẩm đã đăng: " + (currentSeller != null ? currentSeller.getTotalItemListed() : 0)
-                + "\nTổng doanh thu: " + String.format("%,.0f đ", rev)
+                        + "\nTổng doanh thu: " + String.format("%,.0f đ", rev)
         );
         alert.showAndWait();
     }
@@ -207,21 +205,9 @@ public class SellerController {
             formErrorLabel.setText("✅ Cập nhật thành công!");
             formErrorLabel.setStyle("-fx-text-fill: #2e7d32; -fx-font-size: 11;");
         } else {
-            // Thêm mới
-            Item newItem;
-            switch (category) {
-                case "Art":
-                    newItem = new Art(name, description, startPrice, currentSeller.getId(),
-                            "Chưa rõ", 2024, "Chưa rõ", false);
-                    break;
-                case "Vehicle":
-                    newItem = new Vehicle(name, description, startPrice, currentSeller.getId(),
-                            Vehicle.VehicleType.CAR, "Chưa rõ", 2024, 0);
-                    break;
-                default:
-                    newItem = new Electronics(name, description, startPrice, currentSeller.getId(),
-                            "Chưa rõ", 12, Electronics.Condition.NEW);
-            }
+            // Thêm mới — dùng Factory Method Pattern
+            Item newItem = ItemFactory.createItem(category, name, description,
+                    startPrice, currentSeller.getId());
             newItem.setStatus(Item.itemStatus.ACTIVE);
             manager.addItem(newItem);
             currentSeller.addItem();
