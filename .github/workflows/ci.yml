@@ -16,5 +16,5 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Compile project
-        run: mvn clean compile
+      - name: Build and Test
+        run: mvn clean test
