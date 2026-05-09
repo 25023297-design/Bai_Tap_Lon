@@ -5,6 +5,7 @@ import com.auction.model.item.Item;
 import com.auction.model.user.Seller;
 import com.auction.pattern.AuctionManager;
 import com.auction.pattern.ItemFactory;
+import com.auction.auctionsystem.AuctionListController;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -28,8 +29,14 @@ public class SellerController {
     @FXML private Label formTitleLabel;
     @FXML private Label formErrorLabel;
 
+    // Labels trong panel doanh thu
+    @FXML private Label revItemCountLabel;
+    @FXML private Label revTotalLabel;
+    @FXML private Label revActiveLabel;
+
     @FXML private VBox itemListPane;
     @FXML private VBox addItemPane;
+    @FXML private VBox revenuePane;
 
     @FXML private TableView<Item> itemTable;
     @FXML private TableColumn<Item, String> itemNameCol;
@@ -41,13 +48,13 @@ public class SellerController {
     @FXML private TextField itemNameField;
     @FXML private ComboBox<String> categoryCombo;
     @FXML private TextField startPriceField;
-    @FXML private TextField endTimeField;
+    @FXML private TextField hoursField;
+    @FXML private TextField minutesField;
+    @FXML private TextField secondsField;
     @FXML private TextArea descriptionArea;
     @FXML private Button submitBtn;
 
-    // Seller hiện đang đăng nhập — được set từ LoginController
     private Seller currentSeller;
-    // Item đang chỉnh sửa (null = thêm mới)
     private Item editingItem = null;
 
     @FXML
@@ -57,7 +64,6 @@ public class SellerController {
         setupTable();
     }
 
-    /** LoginController gọi method này sau khi load FXML */
     public void setSeller(Seller seller) {
         this.currentSeller = seller;
         sellerNameLabel.setText("👤 " + seller.getFullName());
@@ -69,7 +75,15 @@ public class SellerController {
 
     @FXML
     private void goToAuctionList() {
-        navigateTo("/auctionsystem/auction-list-view.fxml", 1100, 700);
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource(
+                    "/auctionsystem/auction-list-view.fxml"));
+            Scene scene = new Scene(loader.load(), 1100, 700);
+            AuctionListController ctrl = loader.getController();
+            ctrl.setRole("SELLER"); // Seller chỉ xem, không đặt giá
+            Stage stage = (Stage) itemTable.getScene().getWindow();
+            stage.setScene(scene); stage.show();
+        } catch (IOException e) { e.printStackTrace(); }
     }
 
     @FXML
@@ -77,13 +91,14 @@ public class SellerController {
         navigateTo("/auctionsystem/login-view.fxml", 900, 600);
     }
 
-    // ── SIDEBAR MENU ────────────────────────────────────────────────────
+    // ── SIDEBAR ─────────────────────────────────────────────────────────
 
     @FXML
     private void showMyItems() {
         pageTitleLabel.setText("📦 Sản phẩm của tôi");
         showPane(itemListPane);
         hidePane(addItemPane);
+        hidePane(revenuePane);
         loadMyItems();
     }
 
@@ -93,30 +108,40 @@ public class SellerController {
         submitBtn.setText("✅ Đăng sản phẩm");
         editingItem = null;
         clearForm();
-        showPane(addItemPane);
         hidePane(itemListPane);
+        showPane(addItemPane);
+        hidePane(revenuePane);
     }
 
     @FXML
     private void showRevenue() {
-        double rev = currentSeller != null ? currentSeller.getTotalRevenue() : 0;
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Doanh thu");
-        alert.setHeaderText("Thống kê doanh thu");
-        alert.setContentText(
-                "Tổng sản phẩm đã đăng: " + (currentSeller != null ? currentSeller.getTotalItemListed() : 0)
-                        + "\nTổng doanh thu: " + String.format("%,.0f đ", rev)
-        );
-        alert.showAndWait();
+        pageTitleLabel.setText("💰 Thống kê doanh thu");
+        hidePane(itemListPane);
+        hidePane(addItemPane);
+        showPane(revenuePane);
+
+        int itemCount  = currentSeller != null ? currentSeller.getTotalItemListed() : 0;
+        double revenue = currentSeller != null ? currentSeller.getTotalRevenue() : 0;
+
+        long activeCount = AuctionManager.getInstance().getAuctions().stream()
+                .filter(a -> currentSeller != null
+                        && a.getSellerId().equals(currentSeller.getId()))
+                .filter(a -> a.getStatus() == Auction.AuctionStatus.RUNNING)
+                .count();
+
+        revItemCountLabel.setText(String.valueOf(itemCount));
+        revTotalLabel.setText(String.format("%,.0f đ", revenue));
+        revActiveLabel.setText(String.valueOf(activeCount));
     }
 
     @FXML
     private void hideForm() {
         showPane(itemListPane);
         hidePane(addItemPane);
+        hidePane(revenuePane);
     }
 
-    // ── TABLE SETUP ─────────────────────────────────────────────────────
+    // ── TABLE ───────────────────────────────────────────────────────────
 
     private void setupTable() {
         itemNameCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getName()));
@@ -127,28 +152,18 @@ public class SellerController {
         itemStatusCol.setCellValueFactory(d ->
                 new SimpleStringProperty(d.getValue().getStatus().toString()));
 
-        // Cột thao tác: nút Sửa + Xóa
         itemActionCol.setCellFactory(col -> new TableCell<>() {
             private final Button editBtn = new Button("✏️ Sửa");
             private final Button delBtn  = new Button("🗑️ Xóa");
             private final HBox box = new HBox(6, editBtn, delBtn);
-
             {
                 editBtn.setStyle("-fx-background-color: #e3f2fd; -fx-text-fill: #1565c0;" +
                         "-fx-background-radius: 6; -fx-padding: 4 10; -fx-cursor: hand; -fx-font-size: 11;");
                 delBtn.setStyle("-fx-background-color: #ffebee; -fx-text-fill: #c62828;" +
                         "-fx-background-radius: 6; -fx-padding: 4 10; -fx-cursor: hand; -fx-font-size: 11;");
-
-                editBtn.setOnAction(e -> {
-                    Item item = getTableView().getItems().get(getIndex());
-                    openEditForm(item);
-                });
-                delBtn.setOnAction(e -> {
-                    Item item = getTableView().getItems().get(getIndex());
-                    handleDeleteItem(item);
-                });
+                editBtn.setOnAction(e -> openEditForm(getTableView().getItems().get(getIndex())));
+                delBtn.setOnAction(e  -> handleDeleteItem(getTableView().getItems().get(getIndex())));
             }
-
             @Override
             protected void updateItem(String s, boolean empty) {
                 super.updateItem(s, empty);
@@ -160,22 +175,25 @@ public class SellerController {
     private void loadMyItems() {
         itemTable.getItems().clear();
         if (currentSeller == null) return;
-
         List<Item> myItems = AuctionManager.getInstance().getItems().stream()
                 .filter(i -> i.getSellerID().equals(currentSeller.getId()))
                 .collect(Collectors.toList());
         itemTable.getItems().addAll(myItems);
     }
 
-    // ── THÊM / SỬA SẢN PHẨM ────────────────────────────────────────────
+    // ── SUBMIT ──────────────────────────────────────────────────────────
 
     @FXML
     private void handleSubmitItem() {
         String name        = itemNameField.getText().trim();
         String category    = categoryCombo.getValue();
         String priceStr    = startPriceField.getText().trim();
-        String hoursStr    = endTimeField.getText().trim();
         String description = descriptionArea.getText().trim();
+
+        // Đọc giờ / phút / giây riêng lẻ
+        String hStr = hoursField   != null ? hoursField.getText().trim()   : "0";
+        String mStr = minutesField != null ? minutesField.getText().trim() : "0";
+        String sStr = secondsField != null ? secondsField.getText().trim() : "0";
 
         if (name.isEmpty() || priceStr.isEmpty()) {
             formErrorLabel.setText("⚠️ Vui lòng nhập tên và giá khởi điểm!");
@@ -183,10 +201,14 @@ public class SellerController {
         }
 
         double startPrice;
-        int hours;
+        int totalSeconds;
         try {
             startPrice = Double.parseDouble(priceStr);
-            hours = hoursStr.isEmpty() ? 2 : Integer.parseInt(hoursStr);
+            int h = hStr.isEmpty() ? 0 : Integer.parseInt(hStr);
+            int m = mStr.isEmpty() ? 0 : Integer.parseInt(mStr);
+            int s = sStr.isEmpty() ? 0 : Integer.parseInt(sStr);
+            totalSeconds = h * 3600 + m * 60 + s;
+            if (totalSeconds <= 0) totalSeconds = 7200; // mặc định 2 giờ
         } catch (NumberFormatException e) {
             formErrorLabel.setText("⚠️ Giá hoặc thời gian không hợp lệ!");
             return;
@@ -200,29 +222,26 @@ public class SellerController {
         AuctionManager manager = AuctionManager.getInstance();
 
         if (editingItem != null) {
-            // Sửa sản phẩm
             editingItem.setName(name);
             formErrorLabel.setText("✅ Cập nhật thành công!");
             formErrorLabel.setStyle("-fx-text-fill: #2e7d32; -fx-font-size: 11;");
         } else {
-            // Thêm mới — dùng Factory Method Pattern
             Item newItem = ItemFactory.createItem(category, name, description,
                     startPrice, currentSeller.getId());
             newItem.setStatus(Item.itemStatus.ACTIVE);
             manager.addItem(newItem);
             currentSeller.addItem();
 
-            // Tự động tạo phiên đấu giá
             Auction auction = new Auction(
                     newItem.getId(), currentSeller.getId(),
                     LocalDateTime.now(),
-                    LocalDateTime.now().plusHours(hours),
+                    LocalDateTime.now().plusSeconds(totalSeconds),
                     startPrice
             );
             auction.setStatus(Auction.AuctionStatus.RUNNING);
             manager.addAuction(auction);
 
-            formErrorLabel.setText("✅ Đăng sản phẩm thành công! Phiên đấu giá đã được tạo.");
+            formErrorLabel.setText("✅ Đăng thành công! Phiên đấu giá đã được tạo.");
             formErrorLabel.setStyle("-fx-text-fill: #2e7d32; -fx-font-size: 11;");
         }
 
@@ -238,16 +257,16 @@ public class SellerController {
         startPriceField.setText(String.valueOf(item.getStartingPrice()));
         descriptionArea.setText(item.getDescription());
         formErrorLabel.setText("");
-        formErrorLabel.setStyle("-fx-text-fill: #e74c3c; -fx-font-size: 11;");
-        showPane(addItemPane);
         hidePane(itemListPane);
+        showPane(addItemPane);
+        hidePane(revenuePane);
     }
 
     private void handleDeleteItem(Item item) {
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
         confirm.setTitle("Xác nhận xóa");
         confirm.setHeaderText("Xóa sản phẩm: " + item.getName());
-        confirm.setContentText("Bạn có chắc chắn muốn xóa sản phẩm này?");
+        confirm.setContentText("Bạn có chắc chắn muốn xóa?");
         confirm.showAndWait().ifPresent(btn -> {
             if (btn == ButtonType.OK) {
                 item.setStatus(Item.itemStatus.REMOVED);
@@ -260,41 +279,31 @@ public class SellerController {
     // ── HELPERS ─────────────────────────────────────────────────────────
 
     private void refreshStats() {
-        int count = currentSeller != null ? currentSeller.getTotalItemListed() : 0;
+        int count  = currentSeller != null ? currentSeller.getTotalItemListed() : 0;
         double rev = currentSeller != null ? currentSeller.getTotalRevenue() : 0;
         itemCountLabel.setText("📦 Sản phẩm: " + count);
         revenueLabel.setText("💰 Doanh thu: " + String.format("%,.0f đ", rev));
     }
 
     private void clearForm() {
-        itemNameField.clear();
-        startPriceField.clear();
-        endTimeField.clear();
-        descriptionArea.clear();
+        itemNameField.clear(); startPriceField.clear(); descriptionArea.clear();
+        if (hoursField   != null) hoursField.clear();
+        if (minutesField != null) minutesField.clear();
+        if (secondsField != null) secondsField.clear();
         categoryCombo.setValue("Electronics");
         formErrorLabel.setText("");
         formErrorLabel.setStyle("-fx-text-fill: #e74c3c; -fx-font-size: 11;");
     }
 
-    private void showPane(VBox pane) {
-        pane.setVisible(true);
-        pane.setManaged(true);
-    }
-
-    private void hidePane(VBox pane) {
-        pane.setVisible(false);
-        pane.setManaged(false);
-    }
+    private void showPane(VBox pane) { pane.setVisible(true);  pane.setManaged(true); }
+    private void hidePane(VBox pane) { pane.setVisible(false); pane.setManaged(false); }
 
     private void navigateTo(String fxml, int w, int h) {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource(fxml));
             Scene scene = new Scene(loader.load(), w, h);
-            Stage stage = (Stage) sellerNameLabel.getScene().getWindow();
-            stage.setScene(scene);
-            stage.show();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+            Stage stage = (Stage) itemTable.getScene().getWindow();
+            stage.setScene(scene); stage.show();
+        } catch (IOException e) { e.printStackTrace(); }
     }
 }

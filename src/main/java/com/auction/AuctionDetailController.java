@@ -37,6 +37,7 @@ public class AuctionDetailController {
     @FXML private Label bidCountLabel2;
     @FXML private TextField bidField;
     @FXML private Button backButton;
+    @FXML private Button bidButton;
 
     @FXML private TableView<String[]>           bidHistoryTable;
     @FXML private TableColumn<String[], String> bidderCol;
@@ -53,9 +54,14 @@ public class AuctionDetailController {
     private Timeline countdown;
     private XYChart.Series<String, Number> priceSeries;
 
-    // ── State: giữ Bidder xuyên suốt để truyền về khi back ──
     private Bidder   currentBidder;
     private Auction  currentAuction;
+
+    // Role: "BIDDER", "SELLER", "ADMIN" — chỉ BIDDER mới được đặt giá
+    private String userRole = "BIDDER";
+
+    // Status phiên — nếu không phải RUNNING thì không được đặt giá
+    private String auctionStatus = "RUNNING";
 
     private static final DateTimeFormatter TIME_FMT =
             DateTimeFormatter.ofPattern("HH:mm:ss");
@@ -82,7 +88,8 @@ public class AuctionDetailController {
         if (sellerLabel      != null && item.length > 6) sellerLabel.setText(item[6]);
         if (descriptionLabel != null && item.length > 7) descriptionLabel.setText(item[7]);
 
-        secondsLeft = timeToSeconds(item[3]);
+        secondsLeft   = timeToSeconds(item[3]);
+        auctionStatus = item[4];
 
         switch (item[4]) {
             case "RUNNING" -> {
@@ -114,16 +121,44 @@ public class AuctionDetailController {
                 if (countdown != null) countdown.stop();
             }
         }
+
+        // Cập nhật trạng thái form sau khi có đủ data
+        updateBidFormState();
     }
 
-    /** Nhận Bidder từ AuctionListController để giữ xuyên suốt */
     public void setBidder(Bidder bidder) {
         this.currentBidder = bidder;
+        this.userRole = "BIDDER";
+        updateBidFormState();
     }
 
-    /** Nhận Auction object để ghi bid thực vào history */
     public void setAuction(Auction auction) {
         this.currentAuction = auction;
+    }
+
+    /** Gọi khi user là Seller hoặc Admin — khóa form đặt giá */
+    public void setReadOnly(String role) {
+        this.userRole = role; // "SELLER" hoặc "ADMIN"
+        updateBidFormState();
+    }
+
+    // ── KHÓA / MỞ FORM ĐẶT GIÁ ──────────────────────────────────────────
+
+    private void updateBidFormState() {
+        boolean canBid = "BIDDER".equals(userRole) && "RUNNING".equals(auctionStatus);
+
+        if (bidField  != null) bidField.setDisable(!canBid);
+        if (bidButton != null) bidButton.setDisable(!canBid);
+
+        if (!canBid && bidErrorLabel != null) {
+            if (!"BIDDER".equals(userRole)) {
+                bidErrorLabel.setText("⛔ Chỉ Bidder mới có thể đặt giá.");
+                bidErrorLabel.setStyle("-fx-text-fill: #e53935; -fx-font-size: 12;");
+            } else if (!"RUNNING".equals(auctionStatus)) {
+                bidErrorLabel.setText("⛔ Phiên đấu giá đã kết thúc, không thể đặt giá.");
+                bidErrorLabel.setStyle("-fx-text-fill: #e53935; -fx-font-size: 12;");
+            }
+        }
     }
 
     // ── TABLE ─────────────────────────────────────────────────────────────
@@ -160,8 +195,7 @@ public class AuctionDetailController {
     private void addBidRowInternal(String bidder, long amount, String time) {
         bidHistoryTable.getItems().add(0, new String[]{ bidder, formatPrice(amount), time });
         bidCount++;
-        if (priceSeries.getData().size() >= 20)
-            priceSeries.getData().remove(0);
+        if (priceSeries.getData().size() >= 20) priceSeries.getData().remove(0);
         priceSeries.getData().add(new XYChart.Data<>(time, amount));
     }
 
@@ -206,6 +240,9 @@ public class AuctionDetailController {
             } else {
                 countdownLabel.setText("Đã kết thúc");
                 countdownLabel.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #aaa;");
+                // Tự động khóa form khi hết giờ
+                auctionStatus = "FINISHED";
+                updateBidFormState();
                 countdown.stop();
             }
         }));
@@ -213,7 +250,7 @@ public class AuctionDetailController {
         countdown.play();
     }
 
-    // ── BACK — QUAN TRỌNG: truyền currentBidder về AuctionList ───────────
+    // ── BACK ─────────────────────────────────────────────────────────────
 
     private void setupBackButton() {
         backButton.setOnAction(event -> {
@@ -222,12 +259,10 @@ public class AuctionDetailController {
                 FXMLLoader loader = new FXMLLoader(
                         getClass().getResource("/auctionsystem/auction-list-view.fxml"));
                 Scene scene = new Scene(loader.load(), 1100, 700);
-                // ← Truyền bidder về list để list có thể truyền tiếp lên dashboard
                 AuctionListController ctrl = loader.getController();
                 if (currentBidder != null) ctrl.setBidder(currentBidder);
                 Stage stage = (Stage) backButton.getScene().getWindow();
-                stage.setScene(scene);
-                stage.show();
+                stage.setScene(scene); stage.show();
             } catch (IOException e) { e.printStackTrace(); }
         });
     }
@@ -236,6 +271,16 @@ public class AuctionDetailController {
 
     @FXML
     private void handleBid() {
+        // Guard: chỉ Bidder + phiên RUNNING mới được đặt
+        if (!"BIDDER".equals(userRole)) {
+            showError("⛔ Chỉ Bidder mới có thể đặt giá!");
+            return;
+        }
+        if (!"RUNNING".equals(auctionStatus)) {
+            showError("⛔ Phiên đấu giá đã kết thúc!");
+            return;
+        }
+
         String input = bidField.getText().trim();
         if (input.isEmpty()) { showError("⚠️ Vui lòng nhập giá đặt!"); return; }
 
@@ -245,8 +290,6 @@ public class AuctionDetailController {
                 showError("⚠️ Giá phải cao hơn " + formatPrice(currentPrice) + "!");
                 return;
             }
-
-            // Kiểm tra số dư nếu có bidder
             if (currentBidder != null && currentBidder.getBalance() < bidAmount) {
                 showError("⚠️ Số dư không đủ! Hiện có: " + formatPrice((long) currentBidder.getBalance()));
                 return;
@@ -260,7 +303,6 @@ public class AuctionDetailController {
             addBidRowInternal(bidderName, bidAmount, time);
             updateBidCount();
 
-            // Ghi bid vào Auction thực (để dashboard nhận)
             if (currentAuction != null) {
                 String bidderId = currentBidder != null ? currentBidder.getId() : "guest";
                 currentAuction.placeBid(bidderId, bidAmount);
@@ -270,13 +312,11 @@ public class AuctionDetailController {
             bidErrorLabel.setText("✅ Đặt giá thành công! Bạn đang dẫn đầu.");
             bidErrorLabel.setStyle("-fx-text-fill: #2e7d32; -fx-font-size: 11;");
 
-            // Flash xanh → cam
             currentPriceLabel.setStyle("-fx-font-size: 26; -fx-font-weight: bold; -fx-text-fill: #2e7d32;");
             new Timeline(new KeyFrame(Duration.seconds(1.5), e ->
                     currentPriceLabel.setStyle("-fx-font-size: 26; -fx-font-weight: bold; -fx-text-fill: #e67e00;")
             )).play();
 
-            // Highlight điểm mới trên chart
             Platform.runLater(() -> {
                 if (!priceSeries.getData().isEmpty()) {
                     XYChart.Data<String, Number> latest =
