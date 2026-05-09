@@ -111,7 +111,8 @@
                             <TableColumn fx:id="aucItemCol" text="Sản phẩm" prefWidth="200"/>
                             <TableColumn fx:id="aucPriceCol" text="Giá hiện tại" prefWidth="130"/>
                             <TableColumn fx:id="aucStatusCol" text="Trạng thái" prefWidth="110"/>
-                            <TableColumn fx:id="aucActionCol" text="Thao tác" prefWidth="130"/>
+                            <TableColumn fx:id="aucWinnerCol" text="Người dẫn đầu" prefWidth="150"/>
+                            <TableColumn fx:id="aucActionCol" text="Thao tác" prefWidth="180"/>
                         </columns>
                     </TableView>
                 </VBox>
