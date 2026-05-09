@@ -8,11 +8,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * AuctionManager - Singleton Pattern (Thread-safe version)
- * Đã sửa lỗi tranh chấp (Race Condition) bằng phương pháp Bill Pugh Singleton.
- * Đồng thời bảo vệ các danh sách dữ liệu bằng Synchronized List để an toàn khi đa luồng.
- */
 public class AuctionManager {
 
     // Danh sách dữ liệu được bọc bởi Collections.synchronizedList để an toàn khi đa luồng add/remove
@@ -28,11 +23,7 @@ public class AuctionManager {
         System.out.println("AuctionManager khoi dong an toan!");
     }
 
-    /**
-     * Bill Pugh Singleton Implementation:
-     * Tận dụng ClassLoader của Java để đảm bảo instance duy nhất được tạo ra một cách an toàn (thread-safe)
-     * mà không cần dùng từ khóa synchronized tại getInstance(), giúp tối ưu hiệu năng.
-     */
+
     private static class SingletonHelper {
         private static final AuctionManager INSTANCE = new AuctionManager();
     }
@@ -80,11 +71,6 @@ public class AuctionManager {
     public List<User> getUsers()       { return users; }
     public List<Item> getItems()       { return items; }
 
-    /**
-     * CHỈ dùng trong unit test.
-     * Với cơ chế Bill Pugh, ta không nên set instance về null.
-     * Cách an toàn hơn là xóa sạch dữ liệu trong các danh sách.
-     */
     public void resetForTesting() {
         auctions.clear();
         users.clear();
