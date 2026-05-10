@@ -1,4 +1,9 @@
 package com.auction.model;
+import com.auction.model.item.Item;
+import com.auction.model.user.Bidder;
+import com.auction.model.user.Seller;
+import com.auction.model.user.User;
+import com.auction.pattern.AuctionManager;
 import com.auction.pattern.BidObserver;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -25,6 +30,7 @@ public class Auction implements Serializable {
     private LocalDateTime endTime;
     private AuctionStatus status;
     private List<BidTransaction> bidHistory;
+    private Bidder currentLeader;
     // Danh sach nguoi dang xem phien nay
     private List<BidObserver> observers = new ArrayList<>();
     public double getCurrentPrice() {
@@ -45,7 +51,7 @@ public class Auction implements Serializable {
         this.bidHistory       = new ArrayList<>();
     }
 
-    public synchronized boolean placeBid(String bidderId, double amount) {
+    public synchronized boolean placeBid(String bidderId, double amount, User user) {
 
         if (status != AuctionStatus.RUNNING) {
             System.out.println("Loi: Phien khong dang chay! Trang thai: " + status);
@@ -56,11 +62,47 @@ public class Auction implements Serializable {
             System.out.println("Loi: Phien da het thoi gian!");
             return false;
         }
+        Item item = AuctionManager.getInstance().findItemById(this.itemId);
+        if (item != null) {
+            // Gọi isValidBid của Art, Vehicle... để check rule riêng (5%, bước giá 500k)
+            if (!item.isValidBid(amount)) {
+                System.out.println("Loi: Gia khong hop le theo quy tac san pham!");
+                return false;
+            }
+        }
+
 
         if (amount <= currentHighestBid) {
             System.out.println("Loi: Gia phai cao hon " + currentHighestBid + " VND");
             return false;
         }
+        if (!(user instanceof Bidder)) {
+            System.out.println("Loi: Chi nguoi mua (Bidder) moi co the dat gia!");
+            return false;
+        }
+
+        if (bidderId.equals(this.sellerId)) {
+            System.out.println("Loi: Seller khong the dat gia phien cua minh!");
+            return false;
+        }
+
+        if (!user.isActive()) {
+            System.out.println("Loi: User bi ban khong the dat gia");
+            return false; }
+
+        Bidder newBidder = (Bidder) user;
+
+        if (!newBidder.pay(amount)) {
+            System.out.println("Loi: So du tai khoan khong du de dat gia!");
+            return false;
+        }
+
+
+
+        if (currentLeader != null) {
+            currentLeader.refund(currentHighestBid);
+        }
+
 
         for (BidTransaction bid : bidHistory) {
             if (bid.getStatus() == BidTransaction.BidStatus.ACTIVE) {
@@ -71,9 +113,10 @@ public class Auction implements Serializable {
         BidTransaction newBid = new BidTransaction(bidderId, id, amount);
         bidHistory.add(newBid);
 
-        currentLeaderId = bidderId;
-        currentHighestBid = amount;
-        currentPrice = amount;
+        this.currentLeaderId = bidderId;
+        this.currentLeader = newBidder;
+        this.currentHighestBid = amount;
+        this.currentPrice = amount;
 
         System.out.println("Dat gia thanh cong!");
         System.out.println("Dan dau: " + bidderId + " | Gia: " + amount + " VND");
@@ -89,27 +132,6 @@ public class Auction implements Serializable {
         notifyObservers(bidderId, amount);
 
         return true;
-    }
-
-    public void finish() {
-        if (status != AuctionStatus.RUNNING) {
-            System.out.println("Phien chua chay!");
-            return;
-        }
-        // Kiểm tra có người đặt giá chưa TRƯỚC khi đổi trạng thái
-        if (currentLeaderId != null) {
-            status = AuctionStatus.FINISHED;
-            for (BidTransaction bid : bidHistory) {
-                if (bid.getStatus() == BidTransaction.BidStatus.ACTIVE) {
-                    bid.setStatus(BidTransaction.BidStatus.WON);
-                }
-            }
-            System.out.println("Nguoi thang: " + currentLeaderId);
-            System.out.println("Gia cuoi: " + currentHighestBid + " VND");
-        } else {
-            status = AuctionStatus.CANCELLED;
-            System.out.println("Khong co ai dat gia → CANCELLED");
-        }
     }
 
     public void printBidHistory() {
@@ -148,6 +170,49 @@ public class Auction implements Serializable {
     private void notifyObservers(String bidderId, double newPrice) {
         for (BidObserver observer : observers) {
             observer.onNewBid(id, bidderId, newPrice);
+        }
+    }
+    public synchronized void finish(Item item, Seller seller) {
+        if (this.status != AuctionStatus.RUNNING) {
+            System.out.println("Phien chua chay hoac da ket thuc!");
+            return;
+        }
+        if (item == null || !item.getId().equals(this.itemId)){
+            System.out.println("Loi: Doi tuong item khong hop le hoac khong khop ID: " + this.itemId);
+        }
+        if (seller == null || !seller.getUsername().equals(this.sellerId)){
+            System.out.println("Loi : Doi tuong Seller khong hop le hoac khong phai chu so huu phien nay");
+        }
+
+        if (currentLeaderId != null) {
+            this.status = AuctionStatus.FINISHED;
+
+            for (BidTransaction bid : bidHistory) {
+                if (bid.getStatus() == BidTransaction.BidStatus.ACTIVE) {
+                    bid.setStatus(BidTransaction.BidStatus.WON);
+                }
+            }
+
+            if (item != null) {
+                item.setStatus(Item.itemStatus.SOLD);
+                System.out.println("Item " + item.getId() + " da duoc danh dau la SOLD.");
+            }
+
+            // Lưu ý: Tiền của Bidder đã bị trừ/tạm giữ ở hàm placeBid() như hướng dẫn trước
+            if (seller != null) {
+                seller.receivePayment(this.currentHighestBid);
+                System.out.println("Da chuyen " + currentHighestBid + " VND cho Seller: " + seller.getUsername());
+            }
+
+            System.out.println("Ket thuc: " + currentLeaderId + " thang voi gia " + currentHighestBid);
+
+        } else {
+            // Không có người mua
+            this.status = AuctionStatus.CANCELLED;
+            if (item != null) {
+                item.setStatus(Item.itemStatus.ACTIVE); // Trả lại trạng lời để có thể đấu giá lại
+            }
+            System.out.println("Khong co ai dat gia -> Phien bi huy.");
         }
     }
 }

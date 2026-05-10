@@ -355,7 +355,7 @@ public class AuctionDetailController {
 
             if (currentAuction != null) {
                 String id = currentBidder != null ? currentBidder.getId() : "guest";
-                currentAuction.placeBid(id, bidAmount);
+                currentAuction.placeBid(id, bidAmount,currentBidder);
             }
 
             bidField.clear();

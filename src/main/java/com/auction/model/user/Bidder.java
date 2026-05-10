@@ -29,6 +29,10 @@ public class Bidder extends User{
         balance += amount;
         System.out.println("Thong bao: Nap tien thanh cong. So du: " + balance);
     }
+    public void refund(double amount) {
+        this.balance += amount;
+        System.out.println("Thong bao: Hoan lai " + amount + " VND do bi outbid. So du moi: " + balance);
+    }
     public String getInfo(){
         return super.getInfo() + " | So du: " + (long) balance + " VND";
     }

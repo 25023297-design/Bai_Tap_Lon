@@ -5,6 +5,8 @@ import java.io.*;
 import java.io.ObjectInputStream;
 import com.auction.model.BidTransaction;
 import com.auction.database.BidDatabase;
+import com.auction.model.user.User;
+import com.auction.pattern.AuctionManager;
 
 public class ClientHandler implements Runnable {
     private Socket socket;
@@ -37,9 +39,22 @@ public class ClientHandler implements Runnable {
 
                 if (obj instanceof BidTransaction) {
                     BidTransaction bid = (BidTransaction) obj;
+                    User bidder = null;
+                    for (User u : AuctionManager.getInstance().getUsers()) {
+                        if (u.getId().equals(bid.getBidderId())) {
+                            bidder = u;
+                            break;
+                        }
+                    }
+
+                    if (bidder == null) {
+                        System.out.println("Lỗi: Không tìm thấy User ID: " + bid.getBidderId());
+                        continue;
+                    }
                     boolean ok = AuctionServer.auction.placeBid(
                             bid.getBidderId(),
-                            bid.getAmount()
+                            bid.getAmount(),
+                            bidder
                     );
                     System.out.println("OK = " + ok);
 

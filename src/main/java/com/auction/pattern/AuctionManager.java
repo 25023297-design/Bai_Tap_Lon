@@ -66,6 +66,16 @@ public class AuctionManager {
             }
         }
     }
+    public Item findItemById(String id) {
+        synchronized (items) {
+            for (Item item : items) {
+                if (item.getId().equals(id)) {
+                    return item;
+                }
+            }
+        }
+        return null;
+    }
 
     public List<Auction> getAuctions() { return auctions; }
     public List<User> getUsers()       { return users; }

@@ -179,7 +179,7 @@ public class BidderDashboardController {
             AutoBidder autoBidder = new AutoBidder(
                     currentBidder.getId(),
                     currentBidder.getFullName(),
-                    maxBid, increment, target
+                    maxBid, increment, target, currentBidder
             );
             target.addObserver(autoBidder);
 

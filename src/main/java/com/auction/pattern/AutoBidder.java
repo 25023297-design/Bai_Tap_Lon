@@ -1,6 +1,7 @@
 package com.auction.pattern;
 
 import com.auction.model.Auction;
+import com.auction.model.user.Bidder;
 
 // Auto-Bidding: tu dong dat gia thay nguoi dung
 // khi có nguoi khac vuot qua, he thong tu dat lai
@@ -11,14 +12,16 @@ public class AutoBidder implements BidObserver {
     private double maxBid;     // gia toi da khong duoc vuot qua
     private double increment;  // moi lan tu dong tang them bao nhieu
     private Auction auction;   // phien dang theo doi
+    private Bidder bidderObject;
 
     public AutoBidder(String bidderId, String bidderName,
-                      double maxBid, double increment, Auction auction) {
+                      double maxBid, double increment, Auction auction, Bidder bidderObject) {
         this.bidderId   = bidderId;
         this.bidderName = bidderName;
         this.maxBid     = maxBid;
         this.increment  = increment;
         this.auction    = auction;
+        this.bidderObject = bidderObject;
     }
 
     @Override
@@ -39,10 +42,9 @@ public class AutoBidder implements BidObserver {
             return;
         }
 
-        // Tu dong dat gia
         System.out.println("[Auto-Bid → " + bidderName + "] "
                 + "Tu dong dat: " + autoBidAmount + " VND");
-        auction.placeBid(bidderId, autoBidAmount);
+        auction.placeBid(bidderId, autoBidAmount, bidderObject);
     }
 
     public double getMaxBid()    { return maxBid; }

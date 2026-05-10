@@ -88,19 +88,19 @@ public class Main {
         manager.addAuction(auction);
 
         System.out.println("\n-- BẮT ĐẦU ĐẤU GIÁ --");
-        auction.placeBid(nguyen.getId(), 26000000);
+        auction.placeBid(nguyen.getId(), 26000000,nguyen);
         System.out.println();
-        auction.placeBid(tran.getId(), 28000000);
+        auction.placeBid(tran.getId(), 28000000,tran);
         System.out.println();
-        auction.placeBid(nguyen.getId(), 27000000); // lỗi
+        auction.placeBid(nguyen.getId(), 27000000,nguyen); // lỗi
         System.out.println();
-        auction.placeBid(nguyen.getId(), 30000000);
+        auction.placeBid(nguyen.getId(), 30000000,nguyen);
 
         System.out.println();
         auction.printBidHistory();
 
-        System.out.println("\n-- KẾT THÚC --");
-        auction.finish();
+        System.out.println("\n-- KẾT THÚC PHIÊN 1 --");
+        auction.finish(laptop,seller);
 
         System.out.println("\n-- MENU THEO VAI TRÒ --");
         nguyen.showMenu();
@@ -130,21 +130,21 @@ public class Main {
                 nguyen.getId(), "Nguyễn Văn Tâm",
                 35000000,
                 1000000,
-                auction2
+                auction2, nguyen
         );
         auction2.addObserver(nguyenAuto);
 
         System.out.println("-- Trần đặt giá thủ công --");
-        auction2.placeBid(tran.getId(), 26000000);
+        auction2.placeBid(tran.getId(), 26000000,tran);
 
 
         System.out.println("\n-- Trần đặt tiếp --");
-        auction2.placeBid(tran.getId(), 30000000);
+        auction2.placeBid(tran.getId(), 30000000,tran);
 
         System.out.println("\n-- Trần đặt vượt maxBid của Nguyễn --");
-        auction2.placeBid(tran.getId(), 36000000);
+        auction2.placeBid(tran.getId(), 36000000,tran);
 
         System.out.println("\n-- Kết thúc phiên 2 --");
-        auction2.finish();
+        auction2.finish(painting,seller);
     }
 }
