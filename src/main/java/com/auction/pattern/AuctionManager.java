@@ -7,6 +7,7 @@ import com.auction.model.user.User;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import com.auction.storage.AuctionDataStorage;
 
 public class AuctionManager {
 
@@ -17,9 +18,12 @@ public class AuctionManager {
 
     // private constructor: ngăn chặn khởi tạo từ bên ngoài
     private AuctionManager() {
-        auctions = Collections.synchronizedList(new ArrayList<>());
-        users    = Collections.synchronizedList(new ArrayList<>());
-        items    = Collections.synchronizedList(new ArrayList<>());
+        AuctionDataStorage.LoadedData data = AuctionDataStorage.loadData();
+
+        auctions = Collections.synchronizedList(new ArrayList<>(data.getAuctions()));
+        users    = Collections.synchronizedList(new ArrayList<>(data.getUsers()));
+        items    = Collections.synchronizedList(new ArrayList<>(data.getItems()));
+
         System.out.println("AuctionManager khoi dong an toan!");
     }
 
@@ -37,16 +41,19 @@ public class AuctionManager {
 
     public void addAuction(Auction auction) {
         auctions.add(auction);
+        saveData();
         System.out.println("Da them phien: " + auction.getId());
     }
 
     public void addUser(User user) {
         users.add(user);
+        saveData();
         System.out.println("Da dang ky: " + user.getUsername());
     }
 
     public void addItem(Item item) {
         items.add(item);
+        saveData();
         System.out.println("Da them san pham: " + item.getName());
     }
 
@@ -80,6 +87,10 @@ public class AuctionManager {
     public List<Auction> getAuctions() { return auctions; }
     public List<User> getUsers()       { return users; }
     public List<Item> getItems()       { return items; }
+
+    public void saveData() {
+        AuctionDataStorage.saveData(auctions, users, items);
+    }
 
     public void resetForTesting() {
         auctions.clear();

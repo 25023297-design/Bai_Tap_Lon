@@ -32,7 +32,7 @@ public class Auction implements Serializable {
     private List<BidTransaction> bidHistory;
     private Bidder currentLeader;
     // Danh sach nguoi dang xem phien nay
-    private List<BidObserver> observers = new ArrayList<>();
+    private transient List<BidObserver> observers = new ArrayList<>();
     public double getCurrentPrice() {
         return currentPrice;
     }
@@ -130,6 +130,7 @@ public class Auction implements Serializable {
         }
 
         notifyObservers(bidderId, amount);
+        AuctionManager.getInstance().saveData();
 
         return true;
     }
@@ -157,17 +158,25 @@ public class Auction implements Serializable {
     public void setStatus(AuctionStatus status) { this.status = status; }
     // Dang ky nhan thong bao
     public void addObserver(BidObserver observer) {
+        if (observers == null) {
+            observers = new ArrayList<>();
+        }
         observers.add(observer);
         System.out.println("Co nguoi bat dau theo doi phien " + id);
     }
 
     // Huy theo doi
     public void removeObserver(BidObserver observer) {
-        observers.remove(observer);
+        if (observers != null) {
+            observers.remove(observer);
+        }
     }
 
     // Gui thong bao den TAT CA nguoi dang xem
     private void notifyObservers(String bidderId, double newPrice) {
+        if (observers == null) {
+            return;
+        }
         for (BidObserver observer : observers) {
             observer.onNewBid(id, bidderId, newPrice);
         }
@@ -205,6 +214,7 @@ public class Auction implements Serializable {
             }
 
             System.out.println("Ket thuc: " + currentLeaderId + " thang voi gia " + currentHighestBid);
+            AuctionManager.getInstance().saveData();
 
         } else {
             // Không có người mua
@@ -213,6 +223,7 @@ public class Auction implements Serializable {
                 item.setStatus(Item.itemStatus.ACTIVE); // Trả lại trạng lời để có thể đấu giá lại
             }
             System.out.println("Khong co ai dat gia -> Phien bi huy.");
+            AuctionManager.getInstance().saveData();
         }
     }
 }
