@@ -6,6 +6,7 @@ import com.auction.model.user.Seller;
 import com.auction.pattern.AuctionManager;
 import com.auction.pattern.ItemFactory;
 import com.auction.auctionsystem.AuctionListController;
+import com.auction.auctionsystem.LoginController;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -78,8 +79,9 @@ public class SellerController {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource(
                     "/auctionsystem/auction-list-view.fxml"));
-            Scene scene = new Scene(loader.load(), 1100, 700);
+            Scene scene = new Scene(loader.load(), LoginController.APP_WIDTH, LoginController.APP_HEIGHT);
             AuctionListController ctrl = loader.getController();
+            ctrl.setSeller(currentSeller);
             ctrl.setRole("SELLER"); // Seller chỉ xem, không đặt giá
             Stage stage = (Stage) itemTable.getScene().getWindow();
             stage.setScene(scene); stage.show();
@@ -88,7 +90,7 @@ public class SellerController {
 
     @FXML
     private void handleLogout() {
-        navigateTo("/auctionsystem/login-view.fxml", 900, 600);
+        navigateTo("/auctionsystem/login-view.fxml", LoginController.AUTH_WIDTH, LoginController.AUTH_HEIGHT);
     }
 
     // ── SIDEBAR ─────────────────────────────────────────────────────────

@@ -1,7 +1,11 @@
 package com.auction;
 
 import com.auction.model.Auction;
+import com.auction.model.item.Item;
 import com.auction.model.user.Bidder;
+import com.auction.model.user.Seller;
+import com.auction.model.user.User;
+import com.auction.pattern.AuctionManager;
 import com.auction.auctionsystem.AuctionListController;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -244,45 +248,78 @@ public class AuctionDetailController {
                 updateBidFormState();
                 countdown.stop();
 
-                // Xác định người thắng
-                if (!bidHistoryTable.getItems().isEmpty()) {
-                    String[] winner = bidHistoryTable.getItems().get(0); // hàng đầu = giá cao nhất
-                    String winnerName  = winner[0];
-                    String winnerPrice = winner[1];
+                // ═══════════════════════════════════════════════════════════
+                // FIX BUG 1: Gọi auction.finish() để cập nhật doanh thu seller
+                //            và trạng thái item. Trước đây không gọi nên
+                //            seller.receivePayment() không bao giờ được thực thi.
+                // ═══════════════════════════════════════════════════════════
+                if (currentAuction != null) {
+                    Item auctionItem = AuctionManager.getInstance()
+                            .findItemById(currentAuction.getItemId());
 
-                    // Kiểm tra nếu chính người dùng hiện tại thắng
-                    boolean isCurrentUserWinner = currentBidder != null
-                            && winnerName.contains(currentBidder.getFullName());
+                    Seller auctionSeller = null;
+                    for (User u : AuctionManager.getInstance().getUsers()) {
+                        if (u.getId().equals(currentAuction.getSellerId())
+                                && u instanceof Seller) {
+                            auctionSeller = (Seller) u;
+                            break;
+                        }
+                    }
+                    // finish() sẽ: receivePayment(seller), setStatus(SOLD), saveData()
+                    currentAuction.finish(auctionItem, auctionSeller);
+                }
 
+                // ═══════════════════════════════════════════════════════════
+                // FIX BUG 2: So sánh bằng ID thay vì so sánh tên có emoji "🏆"
+                //            Trước đây dùng winnerName.contains(fullName) dễ fail.
+                // FIX BUG 3 (lịch sử): finish() đã set BidTransaction.WON,
+                //            BidderDashboard.refreshAll() sẽ đọc đúng khi mở lại.
+                // ═══════════════════════════════════════════════════════════
+                String winnerId = (currentAuction != null)
+                        ? currentAuction.getCurrentLeaderId() : null;
+
+                boolean isCurrentUserWinner = currentBidder != null
+                        && currentBidder.getId().equals(winnerId);
+
+                if (winnerId != null) {
                     if (isCurrentUserWinner) {
-                        // Hiện popup chúc mừng
-                        javafx.application.Platform.runLater(() -> {
+                        Platform.runLater(() -> {
                             Alert alert = new Alert(Alert.AlertType.INFORMATION);
                             alert.setTitle("🏆 Chúc mừng!");
                             alert.setHeaderText("Bạn đã thắng phiên đấu giá!");
                             alert.setContentText(
                                     "🎉 Chúc mừng " + currentBidder.getFullName() + "!\n\n"
                                             + "Sản phẩm: " + productName.getText() + "\n"
-                                            + "Giá thắng: " + winnerPrice + "\n\n"
+                                            + "Giá thắng: " + formatPrice(
+                                            (long) currentAuction.getCurrentHighestBid()) + "\n\n"
                                             + "Cảm ơn bạn đã tham gia đấu giá!"
                             );
                             alert.showAndWait();
                         });
                     } else {
-                        // Thông báo thua cuộc
-                        javafx.application.Platform.runLater(() -> {
+                        // Tìm tên người thắng từ AuctionManager (không dùng tên+emoji trong bảng UI)
+                        String resolvedName = winnerId;
+                        for (User u : AuctionManager.getInstance().getUsers()) {
+                            if (u.getId().equals(winnerId)) {
+                                resolvedName = u.getFullName();
+                                break;
+                            }
+                        }
+                        final String winnerDisplayName = resolvedName;
+                        Platform.runLater(() -> {
                             Alert alert = new Alert(Alert.AlertType.INFORMATION);
                             alert.setTitle("Phiên đã kết thúc");
                             alert.setHeaderText("Phiên đấu giá đã kết thúc!");
                             alert.setContentText(
-                                    "Người thắng: " + winnerName.replace(" 🏆", "") + "\n"
-                                            + "Giá thắng: " + winnerPrice
+                                    "Người thắng: " + winnerDisplayName + "\n"
+                                            + "Giá thắng: " + formatPrice(
+                                            (long) currentAuction.getCurrentHighestBid())
                             );
                             alert.showAndWait();
                         });
                     }
                 } else {
-                    javafx.application.Platform.runLater(() -> {
+                    Platform.runLater(() -> {
                         Alert alert = new Alert(Alert.AlertType.INFORMATION);
                         alert.setTitle("Phiên đã kết thúc");
                         alert.setHeaderText("Phiên đấu giá đã kết thúc!");
@@ -355,12 +392,20 @@ public class AuctionDetailController {
 
             if (currentAuction != null) {
                 String id = currentBidder != null ? currentBidder.getId() : "guest";
-                currentAuction.placeBid(id, bidAmount,currentBidder);
+                currentAuction.placeBid(id, bidAmount, currentBidder);
             }
 
             bidField.clear();
             bidErrorLabel.setText("✅ Đặt giá thành công! Bạn đang dẫn đầu.");
             bidErrorLabel.setStyle("-fx-text-fill: #2e7d32; -fx-font-size: 11;");
+
+            // ═══════════════════════════════════════════════════════════════
+            // FIX BUG 4: Cập nhật số dư hiển thị ngay sau khi placeBid()
+            //            Bidder.pay() đã trừ tiền trong RAM, nhưng UI không refresh.
+            // ═══════════════════════════════════════════════════════════════
+            // (Số dư trên BidderDashboard sẽ được refreshAll() khi người dùng
+            //  quay lại màn hình đó. Tuy nhiên nếu muốn hiện ngay trong dialog
+            //  đặt giá, có thể thêm label balance vào view này và update ở đây.)
 
             currentPriceLabel.setStyle(
                     "-fx-font-size: 26; -fx-font-weight: bold; -fx-text-fill: #2e7d32;");

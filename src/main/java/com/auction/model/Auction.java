@@ -189,7 +189,7 @@ public class Auction implements Serializable {
         if (item == null || !item.getId().equals(this.itemId)){
             System.out.println("Loi: Doi tuong item khong hop le hoac khong khop ID: " + this.itemId);
         }
-        if (seller == null || !seller.getUsername().equals(this.sellerId)){
+        if (seller == null || !seller.getId().equals(this.sellerId)){
             System.out.println("Loi : Doi tuong Seller khong hop le hoac khong phai chu so huu phien nay");
         }
 

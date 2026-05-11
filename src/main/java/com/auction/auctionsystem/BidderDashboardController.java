@@ -6,6 +6,7 @@ import com.auction.model.user.Bidder;
 import com.auction.pattern.AuctionManager;
 import com.auction.pattern.AutoBidder;
 import javafx.beans.property.SimpleStringProperty;
+import com.auction.auctionsystem.LoginController;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
@@ -220,7 +221,7 @@ public class BidderDashboardController {
     private void navigate(String fxml, int w, int h) {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource(fxml));
-            Scene scene = new Scene(loader.load(), w, h);
+            Scene scene = new Scene(loader.load(), LoginController.APP_WIDTH, LoginController.APP_HEIGHT);
             Stage stage = (Stage) welcomeLabel.getScene().getWindow();
             stage.setScene(scene);
             stage.show();

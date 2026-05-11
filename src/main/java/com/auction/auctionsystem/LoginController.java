@@ -1,5 +1,8 @@
 package com.auction.auctionsystem;
 
+import com.auction.model.user.Bidder;
+import com.auction.model.user.Seller;
+import com.auction.pattern.AuctionManager;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
@@ -8,6 +11,12 @@ import javafx.stage.Stage;
 import java.io.IOException;
 
 public class LoginController {
+
+    // FIX: Kích thước cố định - dùng chung toàn app để tránh cửa sổ to nhỏ thất thường
+    static final int APP_WIDTH   = 1200;
+    static final int APP_HEIGHT  = 750;
+    static final int AUTH_WIDTH  = 900;
+    static final int AUTH_HEIGHT = 600;
 
     @FXML private TextField emailField;
     @FXML private PasswordField passwordField;
@@ -21,7 +30,7 @@ public class LoginController {
             try {
                 FXMLLoader loader = new FXMLLoader(
                         getClass().getResource("/auctionsystem/register-view.fxml"));
-                Scene scene = new Scene(loader.load(), 900, 650);
+                Scene scene = new Scene(loader.load(), AUTH_WIDTH, AUTH_HEIGHT);
                 Stage stage = (Stage) emailField.getScene().getWindow();
                 stage.setScene(scene);
                 stage.show();
@@ -39,29 +48,19 @@ public class LoginController {
             return;
         }
 
-        // Tìm trong danh sách đã đăng ký
         String[] found = null;
         for (String[] user : RegisterController.userList) {
-            if (user[1].equals(email) && user[2].equals(password)) {
-                found = user;
-                break;
-            }
+            if (user[1].equals(email) && user[2].equals(password)) { found = user; break; }
         }
-
-        // Tài khoản demo mặc định
         if (found == null) {
-            if (email.equals("admin@demo.com")  && password.equals("admin123"))
+            if      (email.equals("admin@demo.com")  && password.equals("admin123"))
                 found = new String[]{"Admin Demo",  email, password, "Admin"};
             else if (email.equals("seller@demo.com") && password.equals("seller123"))
                 found = new String[]{"Seller Demo", email, password, "Seller"};
             else if (email.equals("bidder@demo.com") && password.equals("bidder123"))
                 found = new String[]{"Bidder Demo", email, password, "Bidder"};
         }
-
-        if (found == null) {
-            errorLabel.setText("Email hoặc mật khẩu không đúng!");
-            return;
-        }
+        if (found == null) { errorLabel.setText("Email hoặc mật khẩu không đúng!"); return; }
 
         String role = found[3];
         String name = found[0];
@@ -72,26 +71,27 @@ public class LoginController {
             if ("Admin".equals(role)) {
                 FXMLLoader loader = new FXMLLoader(
                         getClass().getResource("/auctionsystem/admin-view.fxml"));
-                stage.setScene(new Scene(loader.load(), 1100, 700));
+                stage.setScene(new Scene(loader.load(), APP_WIDTH, APP_HEIGHT));
 
             } else if ("Seller".equals(role)) {
+                // FIX: Tìm Seller đã có trong AuctionManager. Nếu chưa có thì tạo+đăng ký.
+                // Cách cũ: new Seller(...) -> object nằm ngoài AuctionManager
+                // -> finish() không tìm được -> receivePayment() không bao giờ chạy.
+                Seller seller = findOrCreateSeller(email, password, name);
                 FXMLLoader loader = new FXMLLoader(
                         getClass().getResource("/auctionsystem/seller-view.fxml"));
-                Scene scene = new Scene(loader.load(), 1100, 700);
+                Scene scene = new Scene(loader.load(), APP_WIDTH, APP_HEIGHT);
                 stage.setScene(scene);
                 SellerController ctrl = loader.getController();
-                com.auction.model.user.Seller seller =
-                        new com.auction.model.user.Seller(email, password, email, name);
                 ctrl.setSeller(seller);
 
             } else {
+                Bidder bidder = findOrCreateBidder(email, password, name);
                 FXMLLoader loader = new FXMLLoader(
                         getClass().getResource("/auctionsystem/bidder-dashboard-view.fxml"));
-                Scene scene = new Scene(loader.load(), 1200, 750);
+                Scene scene = new Scene(loader.load(), APP_WIDTH, APP_HEIGHT);
                 stage.setScene(scene);
                 BidderDashboardController ctrl = loader.getController();
-                com.auction.model.user.Bidder bidder =
-                        new com.auction.model.user.Bidder(email, password, email, name, 50_000_000);
                 ctrl.setBidder(bidder);
             }
             stage.show();
@@ -99,5 +99,23 @@ public class LoginController {
             errorLabel.setText("Lỗi hệ thống!");
             e.printStackTrace();
         }
+    }
+
+    private Seller findOrCreateSeller(String email, String password, String name) {
+        for (var u : AuctionManager.getInstance().getUsers()) {
+            if (u instanceof Seller && u.getEmail().equals(email)) return (Seller) u;
+        }
+        Seller seller = new Seller(email, password, email, name);
+        AuctionManager.getInstance().addUser(seller);
+        return seller;
+    }
+
+    private Bidder findOrCreateBidder(String email, String password, String name) {
+        for (var u : AuctionManager.getInstance().getUsers()) {
+            if (u instanceof Bidder && u.getEmail().equals(email)) return (Bidder) u;
+        }
+        Bidder bidder = new Bidder(email, password, email, name, 50_000_000);
+        AuctionManager.getInstance().addUser(bidder);
+        return bidder;
     }
 }
