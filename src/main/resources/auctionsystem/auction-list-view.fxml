@@ -18,7 +18,7 @@
             <Label text="🔨 Đấu Giá Trực Tuyến"
                    style="-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: white;"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Button text="📊 Dashboard"
+            <Button fx:id="dashboardBtn" text="📊 Dashboard"
                     onAction="#goToDashboard"
                     style="-fx-background-color: transparent;
                            -fx-text-fill: #aaa;

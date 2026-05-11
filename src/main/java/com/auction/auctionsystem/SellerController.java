@@ -5,8 +5,6 @@ import com.auction.model.item.Item;
 import com.auction.model.user.Seller;
 import com.auction.pattern.AuctionManager;
 import com.auction.pattern.ItemFactory;
-import com.auction.auctionsystem.AuctionListController;
-import com.auction.auctionsystem.LoginController;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -30,7 +28,6 @@ public class SellerController {
     @FXML private Label formTitleLabel;
     @FXML private Label formErrorLabel;
 
-    // Labels trong panel doanh thu
     @FXML private Label revItemCountLabel;
     @FXML private Label revTotalLabel;
     @FXML private Label revActiveLabel;
@@ -58,6 +55,11 @@ public class SellerController {
     private Seller currentSeller;
     private Item editingItem = null;
 
+    private static final int APP_WIDTH   = 1100;
+    private static final int APP_HEIGHT  = 700;
+    private static final int AUTH_WIDTH  = 900;
+    private static final int AUTH_HEIGHT = 600;
+
     @FXML
     public void initialize() {
         categoryCombo.getItems().addAll("Electronics", "Art", "Vehicle");
@@ -79,10 +81,10 @@ public class SellerController {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource(
                     "/auctionsystem/auction-list-view.fxml"));
-            Scene scene = new Scene(loader.load(), LoginController.APP_WIDTH, LoginController.APP_HEIGHT);
+            Scene scene = new Scene(loader.load(), APP_WIDTH, APP_HEIGHT);
             AuctionListController ctrl = loader.getController();
             ctrl.setSeller(currentSeller);
-            ctrl.setRole("SELLER"); // Seller chỉ xem, không đặt giá
+            ctrl.setRole("SELLER");
             Stage stage = (Stage) itemTable.getScene().getWindow();
             stage.setScene(scene); stage.show();
         } catch (IOException e) { e.printStackTrace(); }
@@ -90,7 +92,7 @@ public class SellerController {
 
     @FXML
     private void handleLogout() {
-        navigateTo("/auctionsystem/login-view.fxml", LoginController.AUTH_WIDTH, LoginController.AUTH_HEIGHT);
+        navigateTo("/auctionsystem/login-view.fxml", AUTH_WIDTH, AUTH_HEIGHT);
     }
 
     // ── SIDEBAR ─────────────────────────────────────────────────────────
@@ -192,7 +194,6 @@ public class SellerController {
         String priceStr    = startPriceField.getText().trim();
         String description = descriptionArea.getText().trim();
 
-        // Đọc giờ / phút / giây riêng lẻ
         String hStr = hoursField   != null ? hoursField.getText().trim()   : "0";
         String mStr = minutesField != null ? minutesField.getText().trim() : "0";
         String sStr = secondsField != null ? secondsField.getText().trim() : "0";
@@ -210,7 +211,7 @@ public class SellerController {
             int m = mStr.isEmpty() ? 0 : Integer.parseInt(mStr);
             int s = sStr.isEmpty() ? 0 : Integer.parseInt(sStr);
             totalSeconds = h * 3600 + m * 60 + s;
-            if (totalSeconds <= 0) totalSeconds = 7200; // mặc định 2 giờ
+            if (totalSeconds <= 0) totalSeconds = 7200;
         } catch (NumberFormatException e) {
             formErrorLabel.setText("⚠️ Giá hoặc thời gian không hợp lệ!");
             return;

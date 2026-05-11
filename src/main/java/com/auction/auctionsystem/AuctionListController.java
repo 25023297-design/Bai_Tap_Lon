@@ -4,6 +4,7 @@ import com.auction.AuctionDetailController;
 import com.auction.model.Auction;
 import com.auction.model.item.Item;
 import com.auction.model.user.Bidder;
+import com.auction.model.user.Seller;
 import com.auction.pattern.AuctionManager;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -26,7 +27,8 @@ public class AuctionListController {
     @FXML private TextField searchField;
 
     private Bidder currentBidder;
-    private String currentRole = "BIDDER"; // "BIDDER", "SELLER", "ADMIN"
+    private Seller currentSeller;
+    private String currentRole = "BIDDER";
 
     private static final java.util.Map<String, String> CATEGORY_ICONS = java.util.Map.of(
             "Electronics", "💻",
@@ -45,6 +47,11 @@ public class AuctionListController {
         this.currentRole   = "BIDDER";
     }
 
+    public void setSeller(Seller seller) {
+        this.currentSeller = seller;
+        this.currentRole   = "SELLER";
+    }
+
     public void setRole(String role) {
         this.currentRole = role;
     }
@@ -57,6 +64,19 @@ public class AuctionListController {
 
     @FXML
     private void goToDashboard() {
+        if ("SELLER".equals(currentRole)) {
+            try {
+                FXMLLoader loader = new FXMLLoader(
+                        getClass().getResource("/auctionsystem/seller-view.fxml"));
+                Scene scene = new Scene(loader.load(), 1100, 700);
+                SellerController ctrl = loader.getController();
+                if (currentSeller != null) ctrl.setSeller(currentSeller);
+                Stage stage = (Stage) searchField.getScene().getWindow();
+                stage.setScene(scene); stage.show();
+            } catch (IOException e) { e.printStackTrace(); }
+            return;
+        }
+
         try {
             FXMLLoader loader = new FXMLLoader(
                     getClass().getResource("/auctionsystem/bidder-dashboard-view.fxml"));
@@ -182,9 +202,7 @@ public class AuctionListController {
                 Scene scene = new Scene(loader.load(), 1200, 750);
                 AuctionDetailController ctrl = loader.getController();
                 ctrl.setData(cardData);
-                // Truyền bidder nếu là Bidder
                 if (currentBidder != null) ctrl.setBidder(currentBidder);
-                // Truyền role — Seller/Admin không được đặt giá
                 if (!"BIDDER".equals(currentRole)) ctrl.setReadOnly(currentRole);
                 ctrl.setAuction(finalAuction);
                 Stage stage = (Stage) detailBtn.getScene().getWindow();
