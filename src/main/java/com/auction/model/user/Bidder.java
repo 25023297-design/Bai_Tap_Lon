@@ -1,9 +1,10 @@
 package com.auction.model.user;
 
-public class Bidder extends User{
+public class Bidder extends User {
     private double balance;
+
     public Bidder(String username, String password, String email, String fullName, double balance){
-        super(username,password,email,fullName,Role.BIDDER);
+        super(username, password, email, fullName, Role.BIDDER);
         this.balance = balance;
     }
 
@@ -16,6 +17,7 @@ public class Bidder extends User{
         System.out.println("4. Nap tien");
         System.out.println("0. Dang xuat");
     }
+
     public boolean pay(double amount){
         if (balance < amount){
             System.out.println("Thong bao: So du khong du");
@@ -25,16 +27,22 @@ public class Bidder extends User{
         System.out.println("Thong bao: Thanh toan thanh cong. So du: " + balance);
         return true;
     }
+
     public void deposit(double amount){
         balance += amount;
         System.out.println("Thong bao: Nap tien thanh cong. So du: " + balance);
     }
+
     public void refund(double amount) {
         this.balance += amount;
-        System.out.println("Thong bao: Hoan lai " + amount + " VND do bi outbid. So du moi: " + balance);
+        System.out.println("Thong bao: Hoan lai " + amount + " VND. So du moi: " + balance);
     }
+
     public String getInfo(){
         return super.getInfo() + " | So du: " + (long) balance + " VND";
     }
-    public double getBalance() {return balance;}
+
+    public double getBalance()          { return balance; }
+    // FIX: setter để persist balance
+    public void setBalance(double balance) { this.balance = balance; }
 }
