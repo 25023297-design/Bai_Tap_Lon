@@ -60,4 +60,8 @@ public abstract class Item extends Entity {
         this.startingPrice = startingPrice;
         this.currentPrice  = startingPrice;
     }
+    // FIX: lưu đường dẫn ảnh minh họa
+    private String imagePath;
+    public String getImagePath()            { return imagePath; }
+    public void   setImagePath(String path) { this.imagePath = path; }
 }

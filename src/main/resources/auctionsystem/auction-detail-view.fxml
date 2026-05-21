@@ -1,240 +1,80 @@
-<?xml version="1.0" encoding="UTF-8"?>
-
-<?import javafx.scene.chart.*?>
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.*?>
-
-<BorderPane xmlns:fx="http://javafx.com/fxml/1"
-            xmlns="http://javafx.com/javafx/21"
-            fx:controller="com.auction.AuctionDetailController"
-            prefWidth="1200" prefHeight="750"
-            style="-fx-background-color: #f0f2f5;">
-
-    <top>
-        <HBox alignment="CENTER_LEFT" spacing="16"
-              style="-fx-background-color: #1a1a2e;
-                     -fx-padding: 13 24;
-                     -fx-border-color: #2a2a4a;
-                     -fx-border-width: 0 0 1 0;">
-            <Button fx:id="backButton" text="← Quay lại"
-                    style="-fx-background-color: rgba(255,255,255,0.08);
-                           -fx-text-fill: #ccc; -fx-font-size: 12;
-                           -fx-background-radius: 8; -fx-padding: 7 16;
-                           -fx-cursor: hand; -fx-border-color: #3a3a5a;
-                           -fx-border-radius: 8; -fx-border-width: 1;"/>
-            <Label text="🔨" style="-fx-font-size: 18; -fx-text-fill: #f0a500;"/>
-            <Label text="Chi tiết phiên đấu giá"
-                   style="-fx-font-size: 15; -fx-font-weight: bold; -fx-text-fill: white;"/>
-            <Region HBox.hgrow="ALWAYS"/>
-            <Label fx:id="statusBadge" text="🟢 Đang diễn ra"
-                   style="-fx-background-color: rgba(74,222,128,0.15);
-                          -fx-text-fill: #4ade80; -fx-padding: 5 16;
-                          -fx-background-radius: 20; -fx-border-color: #4ade80;
-                          -fx-border-radius: 20; -fx-border-width: 1; -fx-font-size: 12;"/>
-        </HBox>
-    </top>
-
-    <center>
-        <HBox spacing="0">
-
-            <!-- CỘT TRÁI -->
-            <VBox prefWidth="300" spacing="14"
-                  style="-fx-background-color: white;
+<!-- CỘT GIỮA -->
+<VBox prefWidth="300" spacing="14"
+      style="-fx-background-color: white;
                          -fx-padding: 24;
                          -fx-border-color: #e8e8e8;
                          -fx-border-width: 0 1 0 0;">
 
-                <VBox alignment="CENTER" spacing="10"
-                      style="-fx-background-color: #f8f9fa;
-                             -fx-background-radius: 16; -fx-padding: 24;
-                             -fx-border-color: #e8e8e8; -fx-border-radius: 16;
-                             -fx-border-width: 1;">
-                    <Label fx:id="productIcon" text="📦"
-                           style="-fx-font-size: 60;"/>
-                    <Label fx:id="productName" text="Sản phẩm đấu giá"
-                           wrapText="true"
-                           style="-fx-font-size: 16; -fx-font-weight: bold;
-                                  -fx-text-fill: #1a1a2e; -fx-text-alignment: center;"/>
-                    <Label fx:id="categoryLabel" text="📦 Danh mục"
-                           style="-fx-font-size: 11; -fx-text-fill: #1565c0;
-                                  -fx-background-color: #e3f2fd;
-                                  -fx-padding: 4 12; -fx-background-radius: 10;"/>
-                </VBox>
+    <Label text="🔨 Đặt giá thủ công"
+           style="-fx-font-size: 15; -fx-font-weight: bold; -fx-text-fill: #1a1a2e;"/>
 
-                <VBox spacing="8"
-                      style="-fx-background-color: #fff8e6;
-                             -fx-background-radius: 14; -fx-padding: 18;
-                             -fx-border-color: #f0a500; -fx-border-radius: 14;
-                             -fx-border-width: 2;">
-                    <Label text="💰 Giá cao nhất hiện tại"
-                           style="-fx-font-size: 10; -fx-text-fill: #999; -fx-font-weight: bold;"/>
-                    <Label fx:id="currentPriceLabel" text="0 đ"
-                           style="-fx-font-size: 26; -fx-font-weight: bold; -fx-text-fill: #e67e00;"/>
-                    <HBox spacing="6" alignment="CENTER_LEFT">
-                        <Label text="⏱ Còn lại:"
-                               style="-fx-font-size: 11; -fx-text-fill: #999;"/>
-                        <Label fx:id="countdownLabel" text="00:00:00"
-                               style="-fx-font-size: 20; -fx-font-weight: bold; -fx-text-fill: #e53935;"/>
-                    </HBox>
-                </VBox>
+    <VBox spacing="8"
+          style="-fx-background-color: #f8f9fa; -fx-background-radius: 12;
+                             -fx-padding: 16; -fx-border-color: #e0e0e0;
+                             -fx-border-radius: 12; -fx-border-width: 1;">
+        <Label text="Nhập giá đặt (đ)"
+               style="-fx-font-size: 11; -fx-text-fill: #999; -fx-font-weight: bold;"/>
+        <TextField fx:id="bidField" promptText="VD: 6,000,000"
+                   style="-fx-background-color: white; -fx-text-fill: #1a1a2e;
+                                      -fx-prompt-text-fill: #bbb; -fx-background-radius: 10;
+                                      -fx-border-color: #ddd; -fx-border-radius: 10;
+                                      -fx-border-width: 1.5; -fx-padding: 12; -fx-font-size: 15;"/>
+        <Label fx:id="bidErrorLabel" text="" wrapText="true"
+               style="-fx-text-fill: #e53935; -fx-font-size: 11;"/>
+    </VBox>
 
-                <VBox spacing="10"
-                      style="-fx-background-color: #f8f9fa;
-                             -fx-background-radius: 12; -fx-padding: 16;
-                             -fx-border-color: #e8e8e8; -fx-border-radius: 12;
-                             -fx-border-width: 1;">
-                    <Label text="ℹ️ Thông tin"
-                           style="-fx-font-size: 12; -fx-font-weight: bold; -fx-text-fill: #555;"/>
-                    <HBox spacing="8">
-                        <Label text="👤 Người bán:"
-                               style="-fx-font-size: 11; -fx-text-fill: #999; -fx-min-width: 80;"/>
-                        <Label fx:id="sellerLabel" text="—" wrapText="true"
-                               style="-fx-font-size: 11; -fx-text-fill: #333;"/>
-                    </HBox>
-                    <HBox spacing="8">
-                        <Label text="📋 Mô tả:"
-                               style="-fx-font-size: 11; -fx-text-fill: #999; -fx-min-width: 80;"/>
-                        <Label fx:id="descriptionLabel" text="—" wrapText="true"
-                               style="-fx-font-size: 11; -fx-text-fill: #333;"/>
-                    </HBox>
-                </VBox>
+    <Button text="⚡  ĐẶT GIÁ NGAY" onAction="#handleBid"
+            maxWidth="Infinity"
+            style="-fx-background-color: linear-gradient(to bottom, #f0a500, #d48900);
+                               -fx-text-fill: white; -fx-font-size: 15; -fx-font-weight: bold;
+                               -fx-background-radius: 12; -fx-padding: 14; -fx-cursor: hand;
+                               -fx-effect: dropshadow(gaussian, rgba(240,165,0,0.4), 14, 0, 0, 4);"/>
 
-            </VBox>
+    <!-- FIX: Auto-Bid panel chuyển vào đây -->
+    <Separator/>
+    <Label text="🤖 Auto-Bid thông minh"
+           style="-fx-font-size: 13; -fx-font-weight: bold; -fx-text-fill: #6a1b9a;"/>
 
-            <!-- CỘT GIỮA -->
-            <VBox prefWidth="280" spacing="14"
-                  style="-fx-background-color: white;
-                         -fx-padding: 24;
-                         -fx-border-color: #e8e8e8;
-                         -fx-border-width: 0 1 0 0;">
+    <VBox spacing="8"
+          style="-fx-background-color: #f3e5f5; -fx-background-radius: 12;
+                             -fx-padding: 14; -fx-border-color: #ce93d8;
+                             -fx-border-radius: 12; -fx-border-width: 1;">
+        <Label text="Giá tối đa (đ)"
+               style="-fx-font-size: 11; -fx-text-fill: #7b1fa2; -fx-font-weight: bold;"/>
+        <TextField fx:id="autoBidMaxField" promptText="VD: 20,000,000"
+                   style="-fx-background-color: white; -fx-background-radius: 8;
+                                      -fx-border-color: #ce93d8; -fx-border-radius: 8;
+                                      -fx-padding: 9; -fx-font-size: 12;"/>
+        <Label text="Bước giá tự động (đ)"
+               style="-fx-font-size: 11; -fx-text-fill: #7b1fa2; -fx-font-weight: bold;"/>
+        <TextField fx:id="autoBidIncrField" promptText="VD: 500,000"
+                   style="-fx-background-color: white; -fx-background-radius: 8;
+                                      -fx-border-color: #ce93d8; -fx-border-radius: 8;
+                                      -fx-padding: 9; -fx-font-size: 12;"/>
+        <Label fx:id="autoBidStatusLabel" text="" wrapText="true"
+               style="-fx-font-size: 11; -fx-text-fill: #7b1fa2;"/>
+    </VBox>
 
-                <Label text="🔨 Đặt giá"
-                       style="-fx-font-size: 16; -fx-font-weight: bold; -fx-text-fill: #1a1a2e;"/>
+    <HBox spacing="8">
+        <Button text="🤖 Bật Auto-Bid" onAction="#handleEnableAutoBid"
+                HBox.hgrow="ALWAYS" maxWidth="Infinity"
+                style="-fx-background-color: #7c3aed; -fx-text-fill: white;
+                                   -fx-font-weight: bold; -fx-background-radius: 8;
+                                   -fx-padding: 9; -fx-cursor: hand; -fx-font-size: 11;"/>
+        <Button text="🛑 Hủy" onAction="#handleDisableAutoBid"
+                style="-fx-background-color: #fee2e2; -fx-text-fill: #c62828;
+                                   -fx-background-radius: 8; -fx-padding: 9 14;
+                                   -fx-cursor: hand; -fx-font-size: 11;"/>
+    </HBox>
 
-                <VBox spacing="8"
-                      style="-fx-background-color: #f8f9fa;
-                             -fx-background-radius: 12; -fx-padding: 18;
-                             -fx-border-color: #e0e0e0; -fx-border-radius: 12;
-                             -fx-border-width: 1;">
-                    <Label text="Nhập giá đặt (đ)"
-                           style="-fx-font-size: 11; -fx-text-fill: #999; -fx-font-weight: bold;"/>
-                    <TextField fx:id="bidField" promptText="VD: 6,000,000"
-                               style="-fx-background-color: white;
-                                      -fx-text-fill: #1a1a2e;
-                                      -fx-prompt-text-fill: #bbb;
-                                      -fx-background-radius: 10;
-                                      -fx-border-color: #ddd;
-                                      -fx-border-radius: 10;
-                                      -fx-border-width: 1.5;
-                                      -fx-padding: 12; -fx-font-size: 15;"/>
-                    <Label fx:id="bidErrorLabel" text="" wrapText="true"
-                           style="-fx-text-fill: #e53935; -fx-font-size: 11;"/>
-                </VBox>
+    <HBox alignment="CENTER" spacing="8"
+          style="-fx-background-color: #f0f4ff; -fx-background-radius: 10;
+                             -fx-padding: 12; -fx-border-color: #c5cae9;
+                             -fx-border-radius: 10; -fx-border-width: 1;">
+        <Label text="🎯 Tổng lượt đặt:"
+               style="-fx-font-size: 12; -fx-text-fill: #666;"/>
+        <Label fx:id="bidCountLabel" text="0 lượt"
+               style="-fx-font-size: 14; -fx-font-weight: bold; -fx-text-fill: #1565c0;"/>
+    </HBox>
 
-                <Button text="⚡  ĐẶT GIÁ NGAY" onAction="#handleBid"
-                        maxWidth="Infinity"
-                        style="-fx-background-color: linear-gradient(to bottom, #f0a500, #d48900);
-                               -fx-text-fill: white; -fx-font-size: 15;
-                               -fx-font-weight: bold; -fx-background-radius: 12;
-                               -fx-padding: 15; -fx-cursor: hand;
-                               -fx-effect: dropshadow(gaussian, rgba(240,165,0,0.4), 16, 0, 0, 4);"/>
-
-                <VBox spacing="6"
-                      style="-fx-background-color: #fff8e6;
-                             -fx-background-radius: 10; -fx-padding: 14;
-                             -fx-border-color: #ffe0a0; -fx-border-radius: 10;
-                             -fx-border-width: 1;">
-                    <Label text="💡 Lưu ý"
-                           style="-fx-font-size: 11; -fx-font-weight: bold; -fx-text-fill: #e67e00;"/>
-                    <Label text="• Giá đặt phải cao hơn giá hiện tại"
-                           style="-fx-font-size: 11; -fx-text-fill: #888;"/>
-                    <Label text="• Không thể hủy sau khi xác nhận"
-                           wrapText="true"
-                           style="-fx-font-size: 11; -fx-text-fill: #888;"/>
-                </VBox>
-
-                <HBox alignment="CENTER" spacing="8"
-                      style="-fx-background-color: #f0f4ff;
-                             -fx-background-radius: 10; -fx-padding: 12;
-                             -fx-border-color: #c5cae9; -fx-border-radius: 10;
-                             -fx-border-width: 1;">
-                    <Label text="🎯 Tổng lượt đặt:"
-                           style="-fx-font-size: 12; -fx-text-fill: #666;"/>
-                    <Label fx:id="bidCountLabel" text="0 lượt"
-                           style="-fx-font-size: 14; -fx-font-weight: bold; -fx-text-fill: #1565c0;"/>
-                </HBox>
-
-            </VBox>
-
-            <!-- CỘT PHẢI -->
-            <VBox HBox.hgrow="ALWAYS" spacing="16"
-                  style="-fx-padding: 24; -fx-background-color: #f0f2f5;">
-
-                <!-- Chart -->
-                <VBox spacing="10"
-                      style="-fx-background-color: white;
-                             -fx-background-radius: 14; -fx-padding: 18;
-                             -fx-border-color: #e8e8e8; -fx-border-radius: 14;
-                             -fx-border-width: 1;
-                             -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.06), 10, 0, 0, 3);">
-                    <HBox alignment="CENTER_LEFT" spacing="10">
-                        <Label text="📈 Biểu đồ giá thời gian thực"
-                               style="-fx-font-size: 13; -fx-font-weight: bold; -fx-text-fill: #1a1a2e;"/>
-                        <Label text="LIVE"
-                               style="-fx-background-color: #e53935;
-                                      -fx-text-fill: white; -fx-font-size: 9;
-                                      -fx-font-weight: bold; -fx-padding: 2 7;
-                                      -fx-background-radius: 4;"/>
-                        <Region HBox.hgrow="ALWAYS"/>
-                        <Label fx:id="bidCountLabel2" text=""
-                               style="-fx-font-size: 10; -fx-text-fill: #aaa;"/>
-                    </HBox>
-                    <LineChart fx:id="bidChart" prefHeight="210"
-                               animated="true" legendVisible="false"
-                               style="-fx-background-color: transparent;">
-                        <xAxis>
-                            <CategoryAxis fx:id="xAxis"
-                                          style="-fx-tick-label-fill: #aaa;
-                                                 -fx-tick-label-font-size: 10;"/>
-                        </xAxis>
-                        <yAxis>
-                            <NumberAxis fx:id="yAxis" label="đ"
-                                        style="-fx-tick-label-fill: #999;
-                                               -fx-tick-label-font-size: 10;"/>
-                        </yAxis>
-                    </LineChart>
-                </VBox>
-
-                <!-- Lịch sử -->
-                <VBox spacing="12" VBox.vgrow="ALWAYS"
-                      style="-fx-background-color: white;
-                             -fx-background-radius: 14; -fx-padding: 18;
-                             -fx-border-color: #e8e8e8; -fx-border-radius: 14;
-                             -fx-border-width: 1;
-                             -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.06), 10, 0, 0, 3);">
-                    <Label text="📋 Lịch sử đặt giá"
-                           style="-fx-font-size: 13; -fx-font-weight: bold; -fx-text-fill: #1a1a2e;"/>
-                    <TableView fx:id="bidHistoryTable" VBox.vgrow="ALWAYS"
-                               style="-fx-background-color: transparent;
-                                      -fx-control-inner-background: white;
-                                      -fx-control-inner-background-alt: #fafafa;
-                                      -fx-border-color: #e8e8e8;
-                                      -fx-border-radius: 8; -fx-border-width: 1;
-                                      -fx-table-cell-border-color: #f0f0f0;">
-                        <columns>
-                            <TableColumn fx:id="bidderCol" text="Người đặt" prefWidth="160"/>
-                            <TableColumn fx:id="priceCol"  text="Giá đặt"   prefWidth="150"/>
-                            <TableColumn fx:id="timeCol"   text="Thời gian" prefWidth="110"/>
-                        </columns>
-                        <placeholder>
-                            <Label text="Chưa có lượt đặt giá nào"
-                                   style="-fx-text-fill: #bbb; -fx-font-size: 13;"/>
-                        </placeholder>
-                    </TableView>
-                </VBox>
-
-            </VBox>
-        </HBox>
-    </center>
-
-</BorderPane>
+</VBox>
