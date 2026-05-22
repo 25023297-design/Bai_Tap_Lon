@@ -11,9 +11,9 @@ import java.sql.Statement;
  */
 public class DatabaseManager {
 
-    private static final String DB_URL  = "jdbc:mysql://localhost:3306/auction_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true";
+    private static final String DB_URL  = "jdbc:mysql://kodama.proxy.rlwy.net:36827/railway?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true";
     private static final String DB_USER = "root";
-    private static final String DB_PASS = "123456"; // ← đổi theo máy bạn
+    private static final String DB_PASS = "BbkplxsfdVgYaFnjuRIkNmjGVWUkQlXK";
 
     private static DatabaseManager instance;
 
