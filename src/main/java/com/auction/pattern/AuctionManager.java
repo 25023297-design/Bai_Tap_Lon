@@ -1,97 +1,145 @@
 package com.auction.pattern;
 
+import com.auction.dao.AuctionDAO;
+import com.auction.dao.BidTransactionDAO;
+import com.auction.dao.ItemDAO;
+import com.auction.dao.UserDAO;
+import com.auction.database.DatabaseManager;
 import com.auction.model.Auction;
+import com.auction.model.BidTransaction;
 import com.auction.model.item.Item;
+import com.auction.model.user.Bidder;
+import com.auction.model.user.Seller;
 import com.auction.model.user.User;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import com.auction.storage.AuctionDataStorage;
 
+/**
+ * Singleton quản lý toàn bộ dữ liệu runtime.
+ * Load từ MySQL khi khởi động, persist sau mỗi thao tác quan trọng.
+ */
 public class AuctionManager {
 
-    // Danh sách dữ liệu được bọc bởi Collections.synchronizedList để an toàn khi đa luồng add/remove
     private final List<Auction> auctions;
-    private final List<User> users;
-    private final List<Item> items;
+    private final List<User>    users;
+    private final List<Item>    items;
 
-    // private constructor: ngăn chặn khởi tạo từ bên ngoài
+    private final AuctionDAO         auctionDAO  = new AuctionDAO();
+    private final UserDAO            userDAO     = new UserDAO();
+    private final ItemDAO            itemDAO     = new ItemDAO();
+    private final BidTransactionDAO  bidDAO      = new BidTransactionDAO();
+
     private AuctionManager() {
-        AuctionDataStorage.LoadedData data = AuctionDataStorage.loadData();
+        // Khởi tạo DB schema trước khi load
+        DatabaseManager.getInstance();
 
-        auctions = Collections.synchronizedList(new ArrayList<>(data.getAuctions()));
-        users    = Collections.synchronizedList(new ArrayList<>(data.getUsers()));
-        items    = Collections.synchronizedList(new ArrayList<>(data.getItems()));
+        auctions = Collections.synchronizedList(new ArrayList<>(auctionDAO.findAll()));
+        users    = Collections.synchronizedList(new ArrayList<>(userDAO.findAll()));
+        items    = Collections.synchronizedList(new ArrayList<>(itemDAO.findAll()));
 
-        System.out.println("AuctionManager khoi dong an toan!");
+        System.out.println("✅ AuctionManager khởi động: "
+                + users.size() + " users, "
+                + items.size() + " items, "
+                + auctions.size() + " auctions.");
     }
-
 
     private static class SingletonHelper {
         private static final AuctionManager INSTANCE = new AuctionManager();
     }
 
-    /**
-     * Cách duy nhất để lấy đối tượng AuctionManager
-     */
     public static AuctionManager getInstance() {
         return SingletonHelper.INSTANCE;
     }
 
+    // ─────────────────────────────────────────────────────────────────
+    // ADD – thêm vào RAM + persist MySQL
+    // ─────────────────────────────────────────────────────────────────
     public void addAuction(Auction auction) {
         auctions.add(auction);
-        saveData();
-        System.out.println("Da them phien: " + auction.getId());
+        auctionDAO.insert(auction);
     }
 
-    public void addUser(User user) {
+    public boolean addUser(User user) {
+        if (userDAO.emailExists(user.getEmail())) return false;
         users.add(user);
-        saveData();
-        System.out.println("Da dang ky: " + user.getUsername());
+        return userDAO.insert(user);
     }
 
     public void addItem(Item item) {
         items.add(item);
-        saveData();
-        System.out.println("Da them san pham: " + item.getName());
+        itemDAO.insert(item);
     }
 
-    public void printAllAuctions() {
-        System.out.println("===== TAT CA PHIEN =====");
-        // Lưu ý: Khi duyệt qua một synchronizedList, cần dùng khối synchronized trên list đó
-        // để tránh ConcurrentModificationException nếu có luồng khác đang ghi dữ liệu.
-        synchronized (auctions) {
-            if (auctions.isEmpty()) {
-                System.out.println("Chua co phien nao.");
-                return;
-            }
-            for (Auction a : auctions) {
-                System.out.println("- Phien " + a.getId()
-                        + " | " + a.getStatus()
-                        + " | Gia: " + a.getCurrentHighestBid());
-            }
-        }
+    // ─────────────────────────────────────────────────────────────────
+    // PERSIST – cập nhật MySQL sau thay đổi runtime
+    // ─────────────────────────────────────────────────────────────────
+    public void saveAuction(Auction auction) {
+        auctionDAO.update(auction);
     }
+
+    public void saveItem(Item item) {
+        itemDAO.updateItem(item);
+    }
+
+    public void persistBalance(Bidder bidder) {
+        userDAO.updateBalance(bidder.getId(), bidder.getBalance());
+    }
+
+    public void persistSeller(Seller seller) {
+        userDAO.updateRevenue(seller.getId(), seller.getTotalRevenue(), seller.getTotalItemListed());
+    }
+
+    public void saveBid(BidTransaction bid) {
+        bidDAO.insert(bid);
+    }
+
+    /** Dùng cho AdminController: ban/unban user */
+    public void updateUserStatus(User user) {
+        userDAO.updateStatus(user.getId(), user.isActive());
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // FIND helpers
+    // ─────────────────────────────────────────────────────────────────
     public Item findItemById(String id) {
         synchronized (items) {
-            for (Item item : items) {
-                if (item.getId().equals(id)) {
-                    return item;
-                }
-            }
+            return items.stream().filter(i -> i.getId().equals(id)).findFirst().orElse(null);
         }
-        return null;
     }
 
+    public User findUserById(String id) {
+        synchronized (users) {
+            return users.stream().filter(u -> u.getId().equals(id)).findFirst().orElse(null);
+        }
+    }
+
+    public Auction findAuctionById(String id) {
+        synchronized (auctions) {
+            return auctions.stream().filter(a -> a.getId().equals(id)).findFirst().orElse(null);
+        }
+    }
+
+    /** Reload fresh từ DB (dùng sau login để đảm bảo data mới nhất) */
+    public User reloadUser(String email) {
+        User fresh = userDAO.findByEmail(email);
+        if (fresh == null) return null;
+        synchronized (users) {
+            users.removeIf(u -> u.getEmail().equals(email));
+            users.add(fresh);
+        }
+        return fresh;
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // Getters
+    // ─────────────────────────────────────────────────────────────────
     public List<Auction> getAuctions() { return auctions; }
-    public List<User> getUsers()       { return users; }
-    public List<Item> getItems()       { return items; }
+    public List<User>    getUsers()    { return users; }
+    public List<Item>    getItems()    { return items; }
 
-    public void saveData() {
-        AuctionDataStorage.saveData(auctions, users, items);
-    }
-
+    /** Chỉ dùng trong unit test */
     public void resetForTesting() {
         auctions.clear();
         users.clear();

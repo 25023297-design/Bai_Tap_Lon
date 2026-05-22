@@ -294,7 +294,7 @@ public class SellerController {
         newItem.setStatus(Item.itemStatus.ACTIVE);
         manager.addItem(newItem);
         currentSeller.addItem();
-        manager.saveData();
+        manager.persistSeller(currentSeller);
 
         Auction auction = new Auction(
                 newItem.getId(), currentSeller.getId(),

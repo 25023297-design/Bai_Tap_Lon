@@ -131,8 +131,7 @@ public class BidderDashboardController {
             double amount = Double.parseDouble(input.replaceAll("[^0-9.]", ""));
             if (amount <= 0) throw new NumberFormatException();
             currentBidder.deposit(amount);
-            // FIX: saveData() để balance không mất khi tắt app
-            AuctionManager.getInstance().saveData();
+            AuctionManager.getInstance().persistBalance(currentBidder);
             balanceLabel.setText(String.format("%,.0f đ", currentBidder.getBalance()));
             depositField.clear();
             setMsg("✅ Đã nạp " + String.format("%,.0f đ", amount)

@@ -103,7 +103,7 @@ public class AdminController {
                 banBtn.setOnAction(e -> {
                     User u = getTableView().getItems().get(getIndex());
                     u.setActive(false);
-                    AuctionManager.getInstance().saveData();
+                    AuctionManager.getInstance().updateUserStatus(u);
                     getTableView().refresh();
                     showInfo("Đã khóa tài khoản: " + u.getFullName()
                             + "\n(AutoBid của user sẽ bị từ chối tự động bởi isActive check)");
@@ -111,7 +111,7 @@ public class AdminController {
                 unbanBtn.setOnAction(e -> {
                     User u = getTableView().getItems().get(getIndex());
                     u.setActive(true);
-                    AuctionManager.getInstance().saveData();
+                    AuctionManager.getInstance().updateUserStatus(u);
                     getTableView().refresh();
                     showInfo("Đã mở khóa tài khoản: " + u.getFullName());
                 });
@@ -259,7 +259,7 @@ public class AdminController {
                     });
                 }
                 auction.setStatus(Auction.AuctionStatus.CANCELLED);
-                AuctionManager.getInstance().saveData();
+                AuctionManager.getInstance().saveAuction(auction);
                 refreshStats(); loadAuctions();
                 showInfo("Đã hủy phiên #" + auction.getId()
                         + (leaderId != null ? "\nĐã hoàn tiền cho: " + leaderName : ""));
@@ -307,7 +307,7 @@ public class AdminController {
                     dlg.showAndWait().ifPresent(btn -> {
                         if (btn == ButtonType.OK) {
                             item.setStatus(Item.itemStatus.REMOVED);
-                            AuctionManager.getInstance().saveData();
+                            AuctionManager.getInstance().saveItem(item);
                             getTableView().refresh();
                             refreshStats();
                         }
