@@ -1,6 +1,6 @@
 package com.auction.auctionsystem;
 
-import com.auction.AuctionDetailController;
+import com.auction.auctionsystem.AuctionDetailController;
 import com.auction.model.Auction;
 import com.auction.model.item.Item;
 import com.auction.model.user.Bidder;

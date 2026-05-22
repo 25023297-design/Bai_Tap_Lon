@@ -10,14 +10,12 @@ module com.auction.auctionsystem {
 
     // Open packages for JavaFX FXML reflection
     opens com.auction.auctionsystem to javafx.fxml;
-    opens com.auction to javafx.fxml;
     opens com.auction.model to javafx.fxml;
     opens com.auction.model.item to javafx.fxml;
     opens com.auction.model.user to javafx.fxml;
 
     // Export packages
     exports com.auction.auctionsystem;
-    exports com.auction;
     exports com.auction.model;
     exports com.auction.model.item;
     exports com.auction.model.user;

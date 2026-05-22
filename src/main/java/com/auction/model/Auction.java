@@ -10,12 +10,15 @@ import com.auction.pattern.BidObserver;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.io.Serializable;
 
-public class Auction implements Serializable {
+/**
+ * Auction – phiên đấu giá.
+ * Extends Entity để thống nhất với thiết kế OOP (kế thừa, đóng gói).
+ * ID được quản lý bởi Entity (UUID 8 ký tự).
+ */
+public class Auction extends Entity {
     public enum AuctionStatus { OPEN, RUNNING, FINISHED, PAID, CANCELLED }
 
-    private String id;
     private String itemId;
     private String sellerId;
     private String currentLeaderId;
@@ -31,17 +34,21 @@ public class Auction implements Serializable {
     public Auction(String itemId, String sellerId,
                    LocalDateTime startTime, LocalDateTime endTime,
                    double startingPrice) {
-        // ID được sinh trong Entity, nhưng Auction không extends Entity
-        // → dùng UUID trực tiếp
-        this.id               = java.util.UUID.randomUUID().toString().substring(0, 8);
-        this.itemId           = itemId;
-        this.sellerId         = sellerId;
-        this.startTime        = startTime;
-        this.endTime          = endTime;
-        this.currentPrice     = startingPrice;
+        super(); // Entity sinh UUID
+        this.itemId            = itemId;
+        this.sellerId          = sellerId;
+        this.startTime         = startTime;
+        this.endTime           = endTime;
+        this.currentPrice      = startingPrice;
         this.currentHighestBid = startingPrice;
-        this.status           = AuctionStatus.OPEN;
-        this.bidHistory       = new ArrayList<>();
+        this.status            = AuctionStatus.OPEN;
+        this.bidHistory        = new ArrayList<>();
+    }
+
+    @Override
+    public String getInfo() {
+        return "[Auction " + getId() + "] Item:" + itemId
+                + " | " + status + " | Giá: " + (long) currentHighestBid;
     }
 
     public synchronized boolean placeBid(String bidderId, double amount, User user) {
@@ -84,18 +91,15 @@ public class Auction implements Serializable {
 
         if (currentLeader != null) {
             currentLeader.refund(currentHighestBid);
-            // Persist balance changes via AuctionManager
             AuctionManager.getInstance().persistBalance(currentLeader);
         }
 
-        // Mark old bids as OUTBID
         for (BidTransaction bid : bidHistory) {
-            if (bid.getStatus() == BidTransaction.BidStatus.ACTIVE) {
+            if (bid.getStatus() == BidTransaction.BidStatus.ACTIVE)
                 bid.setStatus(BidTransaction.BidStatus.OUTBID);
-            }
         }
 
-        BidTransaction newBid = new BidTransaction(bidderId, id, amount);
+        BidTransaction newBid = new BidTransaction(bidderId, getId(), amount);
         bidHistory.add(newBid);
 
         this.currentLeaderId   = bidderId;
@@ -103,11 +107,11 @@ public class Auction implements Serializable {
         this.currentHighestBid = amount;
         this.currentPrice      = amount;
 
-        // Anti-sniping
+        // Anti-sniping: gia hạn 60 giây nếu bid trong 30 giây cuối
         long secondsLeft = java.time.Duration.between(LocalDateTime.now(), endTime).getSeconds();
         if (secondsLeft <= 30) {
             endTime = endTime.plusSeconds(60);
-            System.out.println("Anti-sniping! Gia hạn thêm 60 giây → " + endTime);
+            System.out.println("⏰ Anti-sniping! Gia hạn thêm 60 giây → " + endTime);
         }
 
         notifyObservers(bidderId, amount);
@@ -127,7 +131,7 @@ public class Auction implements Serializable {
                 if (bid.getStatus() == BidTransaction.BidStatus.ACTIVE)
                     bid.setStatus(BidTransaction.BidStatus.WON);
             }
-            if (item != null) item.setStatus(Item.itemStatus.SOLD);
+            if (item   != null) item.setStatus(Item.itemStatus.SOLD);
             if (seller != null) {
                 seller.receivePayment(this.currentHighestBid);
                 AuctionManager.getInstance().persistSeller(seller);
@@ -141,21 +145,22 @@ public class Auction implements Serializable {
         if (item != null) AuctionManager.getInstance().saveItem(item);
     }
 
-    // Observer pattern
+    // ── Observer pattern ─────────────────────────────────────────────────
     public void addObserver(BidObserver observer) {
         if (observers == null) observers = new ArrayList<>();
         observers.add(observer);
     }
+
     public void removeObserver(BidObserver observer) {
         if (observers != null) observers.remove(observer);
     }
+
     private void notifyObservers(String bidderId, double newPrice) {
         if (observers == null) return;
-        for (BidObserver o : observers) o.onNewBid(id, bidderId, newPrice);
+        for (BidObserver o : observers) o.onNewBid(getId(), bidderId, newPrice);
     }
 
-    // Getters
-    public String getId()                { return id; }
+    // ── Getters ──────────────────────────────────────────────────────────
     public String getItemId()            { return itemId; }
     public String getSellerId()          { return sellerId; }
     public String getCurrentLeaderId()   { return currentLeaderId; }
@@ -166,14 +171,9 @@ public class Auction implements Serializable {
     public AuctionStatus getStatus()     { return status; }
     public List<BidTransaction> getBidHistory() { return bidHistory; }
 
-    // Setters (dùng cho DB restore)
-    public void setId(String id)                        { this.id = id; }
+    // ── Setters (dùng cho DB restore) ────────────────────────────────────
     public void setStatus(AuctionStatus status)         { this.status = status; }
     public void setCurrentLeaderId(String id)           { this.currentLeaderId = id; }
     public void setCurrentHighestBid(double bid)        { this.currentHighestBid = bid; this.currentPrice = bid; }
     public void setEndTime(LocalDateTime endTime)       { this.endTime = endTime; }
-
-    public String getInfo() {
-        return "[Auction " + id + "] Item:" + itemId + " | " + status + " | Giá: " + (long)currentHighestBid;
-    }
 }
