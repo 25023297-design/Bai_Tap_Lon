@@ -1,11 +1,12 @@
 package com.auction.auctionsystem;
 
+import com.auction.client.ServerClient;
 import com.auction.model.Auction;
 import com.auction.model.item.Item;
 import com.auction.model.user.Bidder;
 import com.auction.model.user.Seller;
 import com.auction.model.user.User;
-import com.auction.pattern.AuctionManager;
+import com.auction.server.Response;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -49,8 +50,14 @@ public class AdminController {
     @FXML private TableColumn<Item, String> itemStatusCol2;
     @FXML private TableColumn<Item, String> itemActionCol2;
 
+    // Cache dữ liệu lấy từ server
+    private List<User>    users;
+    private List<Auction> auctions;
+    private List<Item>    items;
+
     @FXML
     public void initialize() {
+        fetchAllData();
         setupUserTable();
         setupAuctionTable();
         setupItemTable();
@@ -59,27 +66,38 @@ public class AdminController {
         searchField.textProperty().addListener((obs, o, n) -> filterCurrentPane(n));
     }
 
+    /** Lấy toàn bộ dữ liệu từ Server một lần */
+    @SuppressWarnings("unchecked")
+    private void fetchAllData() {
+        Response uResp = ServerClient.getInstance().send("GET_ALL_USERS");
+        Response aResp = ServerClient.getInstance().send("GET_ALL_AUCTIONS");
+        Response iResp = ServerClient.getInstance().send("GET_ALL_ITEMS");
+        users    = uResp.isSuccess() ? (List<User>)    uResp.getData() : List.of();
+        auctions = aResp.isSuccess() ? (List<Auction>) aResp.getData() : List.of();
+        items    = iResp.isSuccess() ? (List<Item>)    iResp.getData() : List.of();
+    }
+
     @FXML private void handleLogout() { navigate("/auctionsystem/login-view.fxml", 900, 600); }
 
     @FXML
     private void showUsers() {
         pageTitleLabel.setText("👥 Quản lý người dùng");
         show(userPane); hide(auctionPane); hide(itemPane);
-        loadUsers();
+        fetchAllData(); loadUsers();
     }
 
     @FXML
     private void showAuctions() {
         pageTitleLabel.setText("🔨 Quản lý phiên đấu giá");
         show(auctionPane); hide(userPane); hide(itemPane);
-        loadAuctions();
+        fetchAllData(); loadAuctions();
     }
 
     @FXML
     private void showItems() {
         pageTitleLabel.setText("📦 Quản lý sản phẩm");
         show(itemPane); hide(userPane); hide(auctionPane);
-        loadItems();
+        fetchAllData(); loadItems();
     }
 
     private void setupUserTable() {
@@ -99,19 +117,17 @@ public class AdminController {
                 unbanBtn.setStyle("-fx-background-color: #e8f5e9; -fx-text-fill: #2e7d32;" +
                         "-fx-background-radius: 6; -fx-padding: 4 10; -fx-cursor: hand; -fx-font-size: 11;");
 
-                // FIX: gọi setActive + saveData để persist, không cần adminObject riêng
                 banBtn.setOnAction(e -> {
                     User u = getTableView().getItems().get(getIndex());
                     u.setActive(false);
-                    AuctionManager.getInstance().updateUserStatus(u);
+                    ServerClient.getInstance().send("UPDATE_USER_STATUS", u);
                     getTableView().refresh();
-                    showInfo("Đã khóa tài khoản: " + u.getFullName()
-                            + "\n(AutoBid của user sẽ bị từ chối tự động bởi isActive check)");
+                    showInfo("Đã khóa tài khoản: " + u.getFullName());
                 });
                 unbanBtn.setOnAction(e -> {
                     User u = getTableView().getItems().get(getIndex());
                     u.setActive(true);
-                    AuctionManager.getInstance().updateUserStatus(u);
+                    ServerClient.getInstance().send("UPDATE_USER_STATUS", u);
                     getTableView().refresh();
                     showInfo("Đã mở khóa tài khoản: " + u.getFullName());
                 });
@@ -126,10 +142,9 @@ public class AdminController {
     private void setupAuctionTable() {
         aucIdCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getId()));
 
-        // FIX: Hiển thị tên item thay vì raw itemId
         aucItemCol.setCellValueFactory(d -> {
             String itemId = d.getValue().getItemId();
-            Item item = AuctionManager.getInstance().findItemById(itemId);
+            Item item = items.stream().filter(i -> i.getId().equals(itemId)).findFirst().orElse(null);
             return new SimpleStringProperty(item != null ? item.getName() : "ID: " + itemId);
         });
 
@@ -147,7 +162,6 @@ public class AdminController {
             return new SimpleStringProperty(display);
         });
 
-        // FIX: Resolve winner ID → tên đầy đủ
         aucWinnerCol.setCellValueFactory(d -> {
             String winnerId = d.getValue().getCurrentLeaderId();
             if (winnerId == null || winnerId.isEmpty()) return new SimpleStringProperty("—");
@@ -167,7 +181,6 @@ public class AdminController {
                 infoBtn.setStyle("-fx-background-color: #e8f5e9; -fx-text-fill: #2e7d32;" +
                         "-fx-background-radius: 6; -fx-padding: 4 8; -fx-cursor: hand; -fx-font-size: 10;");
 
-                // FIX: Hủy → hoàn tiền bidder dẫn đầu
                 cancelBtn.setOnAction(e -> {
                     Auction a = getTableView().getItems().get(getIndex());
                     if (a.getStatus() == Auction.AuctionStatus.RUNNING
@@ -178,12 +191,10 @@ public class AdminController {
                     }
                 });
 
-                // FIX: Kết thúc sớm → gọi auction.finish() đúng cách
                 finishBtn.setOnAction(e -> {
                     Auction a = getTableView().getItems().get(getIndex());
                     if (a.getStatus() != Auction.AuctionStatus.RUNNING) {
-                        showInfo("Chỉ kết thúc sớm được phiên đang RUNNING!");
-                        return;
+                        showInfo("Chỉ kết thúc sớm được phiên đang RUNNING!"); return;
                     }
                     Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
                     confirm.setTitle("Kết thúc sớm");
@@ -191,15 +202,15 @@ public class AdminController {
                     confirm.setContentText("Người dẫn đầu sẽ thắng với giá hiện tại.");
                     confirm.showAndWait().ifPresent(resp -> {
                         if (resp == ButtonType.OK) {
-                            Item aItem = AuctionManager.getInstance().findItemById(a.getItemId());
-                            Seller aSeller = null;
-                            for (User u : AuctionManager.getInstance().getUsers()) {
-                                if (u instanceof Seller && u.getId().equals(a.getSellerId())) {
-                                    aSeller = (Seller) u; break;
-                                }
-                            }
+                            Item aItem = items.stream()
+                                    .filter(i -> i.getId().equals(a.getItemId()))
+                                    .findFirst().orElse(null);
+                            Seller aSeller = users.stream()
+                                    .filter(u -> u instanceof Seller && u.getId().equals(a.getSellerId()))
+                                    .map(u -> (Seller) u).findFirst().orElse(null);
                             a.finish(aItem, aSeller);
-                            refreshStats(); loadAuctions();
+                            ServerClient.getInstance().send("UPDATE_AUCTION", a);
+                            fetchAllData(); refreshStats(); loadAuctions();
                             String winnerId = a.getCurrentLeaderId();
                             showInfo("Phiên #" + a.getId() + " đã kết thúc!\n"
                                     + (winnerId != null
@@ -228,7 +239,6 @@ public class AdminController {
         });
     }
 
-    /** FIX: Hủy phiên → hoàn tiền bidder dẫn đầu TRƯỚC khi set CANCELLED */
     private void confirmCancelAuction(Auction auction) {
         String leaderId   = auction.getCurrentLeaderId();
         String leaderName = resolveUserName(leaderId);
@@ -244,23 +254,22 @@ public class AdminController {
 
         confirm.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
-                // Hoàn tiền cho bidder dẫn đầu
                 if (leaderId != null) {
-                    for (User user : AuctionManager.getInstance().getUsers()) {
-                        if (user.getId().equals(leaderId) && user instanceof Bidder bidder) {
+                    users.stream()
+                        .filter(u -> u.getId().equals(leaderId) && u instanceof Bidder)
+                        .map(u -> (Bidder) u).findFirst().ifPresent(bidder -> {
                             bidder.refund(auction.getCurrentHighestBid());
-                            break;
-                        }
-                    }
-                    // Đánh dấu tất cả BidTransaction ACTIVE → CANCELLED
+                            ServerClient.getInstance().send("UPDATE_BALANCE",
+                                    bidder.getId(), bidder.getBalance());
+                        });
                     auction.getBidHistory().forEach(b -> {
                         if (b.getStatus() == com.auction.model.BidTransaction.BidStatus.ACTIVE)
                             b.setStatus(com.auction.model.BidTransaction.BidStatus.CANCELLED);
                     });
                 }
                 auction.setStatus(Auction.AuctionStatus.CANCELLED);
-                AuctionManager.getInstance().saveAuction(auction);
-                refreshStats(); loadAuctions();
+                ServerClient.getInstance().send("UPDATE_AUCTION", auction);
+                fetchAllData(); refreshStats(); loadAuctions();
                 showInfo("Đã hủy phiên #" + auction.getId()
                         + (leaderId != null ? "\nĐã hoàn tiền cho: " + leaderName : ""));
             }
@@ -269,7 +278,6 @@ public class AdminController {
 
     private void setupItemTable() {
         itemNameCol2.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getName()));
-        // FIX: Resolve seller ID → tên
         itemSellerCol.setCellValueFactory(d ->
                 new SimpleStringProperty(resolveUserName(d.getValue().getSellerID())));
         itemPriceCol.setCellValueFactory(d ->
@@ -292,8 +300,7 @@ public class AdminController {
                         "-fx-background-radius: 6; -fx-padding: 4 10; -fx-cursor: hand; -fx-font-size: 11;");
                 removeBtn.setOnAction(e -> {
                     Item item = getTableView().getItems().get(getIndex());
-                    // FIX: Guard — không xóa item đang có phiên RUNNING
-                    boolean hasRunning = AuctionManager.getInstance().getAuctions().stream()
+                    boolean hasRunning = auctions.stream()
                             .anyMatch(a -> a.getItemId().equals(item.getId())
                                     && a.getStatus() == Auction.AuctionStatus.RUNNING);
                     if (hasRunning) {
@@ -307,9 +314,8 @@ public class AdminController {
                     dlg.showAndWait().ifPresent(btn -> {
                         if (btn == ButtonType.OK) {
                             item.setStatus(Item.itemStatus.REMOVED);
-                            AuctionManager.getInstance().saveItem(item);
-                            getTableView().refresh();
-                            refreshStats();
+                            ServerClient.getInstance().send("UPDATE_ITEM", item);
+                            fetchAllData(); getTableView().refresh(); refreshStats();
                         }
                     });
                 });
@@ -321,55 +327,47 @@ public class AdminController {
         });
     }
 
-    /** Helper: resolve user ID → full name */
     private String resolveUserName(String userId) {
         if (userId == null || userId.isEmpty()) return "—";
-        for (User u : AuctionManager.getInstance().getUsers()) {
-            if (u.getId().equals(userId)) return u.getFullName();
-        }
-        return userId;
+        return users.stream().filter(u -> u.getId().equals(userId))
+                .map(User::getFullName).findFirst().orElse(userId);
     }
 
-    private void loadUsers()    { userTable.getItems().setAll(AuctionManager.getInstance().getUsers()); }
-    private void loadAuctions() { auctionTable.getItems().setAll(AuctionManager.getInstance().getAuctions()); }
-    private void loadItems()    { itemTable.getItems().setAll(AuctionManager.getInstance().getItems()); }
+    private void loadUsers()    { userTable.getItems().setAll(users); }
+    private void loadAuctions() { auctionTable.getItems().setAll(auctions); }
+    private void loadItems()    { itemTable.getItems().setAll(items); }
 
     private void filterCurrentPane(String keyword) {
         String kw = keyword.toLowerCase().trim();
         if (userPane.isVisible()) {
-            userTable.getItems().setAll(AuctionManager.getInstance().getUsers().stream()
+            userTable.getItems().setAll(users.stream()
                     .filter(u -> kw.isEmpty()
                             || u.getFullName().toLowerCase().contains(kw)
                             || u.getEmail().toLowerCase().contains(kw))
                     .collect(Collectors.toList()));
         } else if (auctionPane.isVisible()) {
-            auctionTable.getItems().setAll(AuctionManager.getInstance().getAuctions().stream()
-                    .filter(a -> kw.isEmpty()
-                            || a.getId().contains(kw)
-                            || a.getItemId().toLowerCase().contains(kw))
+            auctionTable.getItems().setAll(auctions.stream()
+                    .filter(a -> kw.isEmpty() || a.getId().contains(kw))
                     .collect(Collectors.toList()));
         } else if (itemPane.isVisible()) {
-            itemTable.getItems().setAll(AuctionManager.getInstance().getItems().stream()
+            itemTable.getItems().setAll(items.stream()
                     .filter(i -> kw.isEmpty() || i.getName().toLowerCase().contains(kw))
                     .collect(Collectors.toList()));
         }
     }
 
     private void refreshStats() {
-        AuctionManager m = AuctionManager.getInstance();
-        statUsers.setText("👥 Người dùng: " + m.getUsers().size());
-        statAuctions.setText("🔨 Phiên đấu giá: " + m.getAuctions().size());
-        statItems.setText("📦 Sản phẩm: " + m.getItems().size());
+        statUsers.setText("👥 Người dùng: " + users.size());
+        statAuctions.setText("🔨 Phiên đấu giá: " + auctions.size());
+        statItems.setText("📦 Sản phẩm: " + items.size());
     }
 
     private void show(VBox p) { p.setVisible(true);  p.setManaged(true); }
     private void hide(VBox p) { p.setVisible(false); p.setManaged(false); }
-
     private void showInfo(String msg) {
         Alert a = new Alert(Alert.AlertType.INFORMATION);
         a.setHeaderText(null); a.setContentText(msg); a.showAndWait();
     }
-
     private void navigate(String fxml, int w, int h) {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource(fxml));

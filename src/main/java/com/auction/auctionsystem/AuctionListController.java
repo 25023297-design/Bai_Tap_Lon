@@ -6,7 +6,8 @@ import com.auction.model.item.Item;
 import com.auction.model.user.Bidder;
 import com.auction.model.user.Seller;
 import com.auction.model.user.User;
-import com.auction.pattern.AuctionManager;
+import com.auction.client.ServerClient;
+import com.auction.server.Response;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -36,7 +37,6 @@ public class AuctionListController {
     private Seller currentSeller;
     private String currentRole = "BIDDER";
 
-    // FIX: Timeline poll 2 giây để cập nhật giá realtime trên card
     private Timeline refreshTimer;
 
     private static final java.util.Map<String, String> CATEGORY_ICONS = java.util.Map.of(
@@ -47,7 +47,6 @@ public class AuctionListController {
         loadAuctionCards(null, null);
         searchField.textProperty().addListener((obs, o, n) -> loadAuctionCards(n, null));
 
-        // FIX: Realtime — poll mỗi 2 giây cập nhật lại cards
         refreshTimer = new Timeline(new KeyFrame(Duration.seconds(2), e ->
                 Platform.runLater(() -> loadAuctionCards(searchField.getText(), null))));
         refreshTimer.setCycleCount(Timeline.INDEFINITE);
@@ -91,10 +90,15 @@ public class AuctionListController {
         } catch (IOException e) { e.printStackTrace(); }
     }
 
+    @SuppressWarnings("unchecked")
     private void loadAuctionCards(String keyword, Auction.AuctionStatus filterStatus) {
         auctionGrid.getChildren().clear();
-        List<Auction> auctions = AuctionManager.getInstance().getAuctions();
-        List<Item>    items    = AuctionManager.getInstance().getItems();
+        Response aResp = ServerClient.getInstance().send("GET_ALL_AUCTIONS");
+        Response iResp = ServerClient.getInstance().send("GET_ALL_ITEMS");
+        Response uResp = ServerClient.getInstance().send("GET_ALL_USERS");
+        List<Auction> auctions = aResp.isSuccess() ? (List<Auction>) aResp.getData() : List.of();
+        List<Item>    items    = iResp.isSuccess() ? (List<Item>)    iResp.getData() : List.of();
+        List<User>    users    = uResp.isSuccess() ? (List<User>)    uResp.getData() : List.of();
         String kw = (keyword == null) ? "" : keyword.toLowerCase().trim();
 
         List<VBox> cards = new ArrayList<>();
@@ -107,7 +111,7 @@ public class AuctionListController {
             String category = (item != null) ? item.getClass().getSimpleName() : "";
             if (!kw.isEmpty() && !itemName.toLowerCase().contains(kw)
                     && !category.toLowerCase().contains(kw)) continue;
-            cards.add(createCard(auction, item));
+            cards.add(createCard(auction, item, users));
         }
 
         if (cards.isEmpty()) {
@@ -122,20 +126,16 @@ public class AuctionListController {
         }
     }
 
-    private VBox createCard(Auction auction, Item item) {
+    private VBox createCard(Auction auction, Item item, List<User> allUsers) {
         String category = (item != null) ? item.getClass().getSimpleName() : "Khác";
         String icon     = CATEGORY_ICONS.getOrDefault(category, "📦");
-
-        // FIX: Tên sản phẩm dùng item.getName() thực — không dùng ký tự lạ
         String name     = (item != null) ? item.getName() : "Sản phẩm";
         String price    = String.format("%,.0f đ", auction.getCurrentHighestBid());
         String desc     = (item != null) ? item.getDescription() : "";
 
-        // FIX: Resolve tên Seller từ AuctionManager — không dùng ID raw
-        String sellerName = "Người bán";
-        for (User u : AuctionManager.getInstance().getUsers()) {
-            if (u.getId().equals(auction.getSellerId())) { sellerName = u.getFullName(); break; }
-        }
+        String sellerName = allUsers.stream()
+                .filter(u -> u.getId().equals(auction.getSellerId()))
+                .map(User::getFullName).findFirst().orElse("Người bán");
 
         String timerText; String statusKey;
         switch (auction.getStatus()) {
@@ -157,7 +157,6 @@ public class AuctionListController {
                 "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.10), 12, 0, 0, 4);" +
                 "-fx-cursor: hand;");
 
-        // Ảnh hoặc icon
         if (item != null && item.getImagePath() != null && !item.getImagePath().isEmpty()) {
             try {
                 ImageView iv = new ImageView(new Image(item.getImagePath(), 180, 120, true, true));
@@ -187,9 +186,9 @@ public class AuctionListController {
 
         Label badge = new Label();
         switch (statusKey) {
-            case "RUNNING" -> { badge.setText("🟢 Đang diễn ra"); badge.setStyle("-fx-background-color: #e8f5e9; -fx-text-fill: #2e7d32; -fx-padding: 3 10; -fx-background-radius: 10; -fx-font-size: 11;"); }
-            case "UPCOMING"-> { badge.setText("🔵 Sắp bắt đầu"); badge.setStyle("-fx-background-color: #e3f2fd; -fx-text-fill: #1565c0; -fx-padding: 3 10; -fx-background-radius: 10; -fx-font-size: 11;"); }
-            default        -> { badge.setText("⚫ Đã kết thúc"); badge.setStyle("-fx-background-color: #f5f5f5; -fx-text-fill: #666; -fx-padding: 3 10; -fx-background-radius: 10; -fx-font-size: 11;"); }
+            case "RUNNING"  -> { badge.setText("🟢 Đang diễn ra"); badge.setStyle("-fx-background-color: #e8f5e9; -fx-text-fill: #2e7d32; -fx-padding: 3 10; -fx-background-radius: 10; -fx-font-size: 11;"); }
+            case "UPCOMING" -> { badge.setText("🔵 Sắp bắt đầu"); badge.setStyle("-fx-background-color: #e3f2fd; -fx-text-fill: #1565c0; -fx-padding: 3 10; -fx-background-radius: 10; -fx-font-size: 11;"); }
+            default         -> { badge.setText("⚫ Đã kết thúc"); badge.setStyle("-fx-background-color: #f5f5f5; -fx-text-fill: #666; -fx-padding: 3 10; -fx-background-radius: 10; -fx-font-size: 11;"); }
         }
 
         Button detailBtn = new Button("Xem chi tiết →");
@@ -197,8 +196,7 @@ public class AuctionListController {
         detailBtn.setStyle("-fx-background-color: #1a1a2e; -fx-text-fill: white;" +
                 "-fx-background-radius: 8; -fx-padding: 9; -fx-cursor: hand; -fx-font-size: 12;");
 
-        final String[] cardData = { icon, name, price, timerText, statusKey,
-                category, sellerName, desc };
+        final String[] cardData = { icon, name, price, timerText, statusKey, category, sellerName, desc };
         final Auction finalAuction = auction;
 
         detailBtn.setOnAction(event -> {

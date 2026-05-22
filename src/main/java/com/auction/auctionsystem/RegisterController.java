@@ -1,10 +1,11 @@
 package com.auction.auctionsystem;
 
-import com.auction.dao.UserDAO;
+import com.auction.client.ServerClient;
 import com.auction.model.user.Admin;
 import com.auction.model.user.Bidder;
 import com.auction.model.user.Seller;
 import com.auction.model.user.User;
+import com.auction.server.Response;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
@@ -14,15 +15,13 @@ import java.io.IOException;
 
 public class RegisterController {
 
-    @FXML private TextField     nameField;
-    @FXML private TextField     emailField;
-    @FXML private PasswordField passwordField;
-    @FXML private PasswordField confirmPasswordField;
+    @FXML private TextField        nameField;
+    @FXML private TextField        emailField;
+    @FXML private PasswordField    passwordField;
+    @FXML private PasswordField    confirmPasswordField;
     @FXML private ComboBox<String> roleComboBox;
-    @FXML private Label         errorLabel;
-    @FXML private Label         loginLink;
-
-    private final UserDAO userDAO = new UserDAO();
+    @FXML private Label            errorLabel;
+    @FXML private Label            loginLink;
 
     @FXML
     public void initialize() {
@@ -39,7 +38,6 @@ public class RegisterController {
         String confirm  = confirmPasswordField.getText();
         String role     = roleComboBox.getValue();
 
-        // Validate
         if (name.isEmpty() || email.isEmpty() || password.isEmpty()) {
             errorLabel.setText("Vui lòng nhập đầy đủ thông tin!"); return;
         }
@@ -53,22 +51,22 @@ public class RegisterController {
             errorLabel.setText("Mật khẩu phải có ít nhất 6 ký tự!"); return;
         }
 
-        // Kiểm tra email đã tồn tại (query MySQL)
-        if (userDAO.emailExists(email)) {
+        // Kiểm tra email qua server
+        Response existResp = ServerClient.getInstance().send("EMAIL_EXISTS", email);
+        if (existResp.isSuccess() && Boolean.TRUE.equals(existResp.getData())) {
             errorLabel.setText("Email này đã được đăng ký!"); return;
         }
 
-        // Tạo User object theo role
         User user = switch (role) {
             case "Seller" -> new Seller(name, password, email, name);
             case "Admin"  -> new Admin(name, password, email, name);
             default       -> new Bidder(name, password, email, name, 50_000_000);
         };
 
-        // Insert vào MySQL
-        boolean ok = userDAO.insert(user);
-        if (!ok) {
-            errorLabel.setText("Đăng ký thất bại! Thử lại."); return;
+        // Gửi REGISTER qua socket → Server
+        Response resp = ServerClient.getInstance().send("REGISTER", user);
+        if (!resp.isSuccess()) {
+            errorLabel.setText(resp.getMessage()); return;
         }
 
         Alert alert = new Alert(Alert.AlertType.INFORMATION);

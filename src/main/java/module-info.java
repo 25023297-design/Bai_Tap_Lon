@@ -24,4 +24,8 @@ module com.auction.auctionsystem {
     exports com.auction.pattern;
     exports com.auction.dao;
     exports com.auction.database;
+
+    // ✅ Export package mới: Server + Client
+    exports com.auction.server;
+    exports com.auction.client;
 }

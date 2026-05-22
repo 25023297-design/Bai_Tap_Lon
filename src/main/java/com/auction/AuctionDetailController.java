@@ -6,7 +6,9 @@ import com.auction.model.item.Item;
 import com.auction.model.user.Bidder;
 import com.auction.model.user.Seller;
 import com.auction.model.user.User;
-import com.auction.pattern.AuctionManager;
+import com.auction.client.ServerClient;
+import com.auction.server.Response;
+import java.util.List;
 import com.auction.pattern.AutoBidder;
 import com.auction.auctionsystem.AuctionListController;
 import javafx.animation.KeyFrame;
@@ -136,18 +138,30 @@ public class AuctionDetailController {
      * (thay thế cho WebSocket trong môi trường local — dữ liệu được saveData()
      *  bởi các thread đặt giá, poll đọc lại từ RAM singleton).
      */
+    @SuppressWarnings("unchecked")
     private void startRealtimePoll() {
         realtimePoll = new Timeline(new KeyFrame(Duration.seconds(1.5), e -> {
             if (currentAuction == null) return;
-            double latestPrice = currentAuction.getCurrentHighestBid();
-            int latestBidCount = currentAuction.getBidHistory().size();
-            if (latestPrice != currentPrice || latestBidCount != bidCount) {
-                currentPrice = (long) latestPrice;
-                Platform.runLater(() -> {
-                    currentPriceLabel.setText(formatPrice(currentPrice));
-                    currentPriceLabel.setStyle("-fx-font-size: 26; -fx-font-weight: bold; -fx-text-fill: #e53935;");
-                    loadBidHistory(); // Reload lịch sử khi có bid mới
-                });
+            // Poll server để lấy dữ liệu mới nhất
+            Response bResp = ServerClient.getInstance().send("GET_BIDS_BY_AUCTION", currentAuction.getId());
+            if (bResp.isSuccess()) {
+                List<BidTransaction> bids = (List<BidTransaction>) bResp.getData();
+                if (!bids.isEmpty()) {
+                    BidTransaction latest = bids.get(bids.size() - 1);
+                    double latestPrice = latest.getAmount();
+                    int latestBidCount = bids.size();
+                    if (latestPrice != currentPrice || latestBidCount != bidCount) {
+                        currentPrice = (long) latestPrice;
+                        // Sync bid history vào auction object
+                        currentAuction.getBidHistory().clear();
+                        currentAuction.getBidHistory().addAll(bids);
+                        Platform.runLater(() -> {
+                            currentPriceLabel.setText(formatPrice(currentPrice));
+                            currentPriceLabel.setStyle("-fx-font-size: 26; -fx-font-weight: bold; -fx-text-fill: #e53935;");
+                            loadBidHistory();
+                        });
+                    }
+                }
             }
         }));
         realtimePoll.setCycleCount(Timeline.INDEFINITE);
@@ -191,10 +205,11 @@ public class AuctionDetailController {
         bidCount = 0;
 
         if (currentAuction != null && !currentAuction.getBidHistory().isEmpty()) {
+            Response uResp = ServerClient.getInstance().send("GET_ALL_USERS");
+            @SuppressWarnings("unchecked") List<User> allUsers = uResp.isSuccess() ? (List<User>) uResp.getData() : List.of();
             for (BidTransaction tx : currentAuction.getBidHistory()) {
-                // FIX: Resolve tên từ AuctionManager — không dùng ID raw
                 String bidderName = tx.getBidderId();
-                for (User u : AuctionManager.getInstance().getUsers()) {
+                for (User u : allUsers) {
                     if (u.getId().equals(tx.getBidderId())) { bidderName = u.getFullName(); break; }
                 }
                 boolean isLeader = tx.getStatus() == BidTransaction.BidStatus.ACTIVE;
@@ -258,14 +273,22 @@ public class AuctionDetailController {
         countdown.play();
     }
 
+    @SuppressWarnings("unchecked")
     private void handleAuctionEnd() {
         if (currentAuction == null) return;
-        Item auctionItem = AuctionManager.getInstance().findItemById(currentAuction.getItemId());
-        Seller auctionSeller = null;
-        for (User u : AuctionManager.getInstance().getUsers()) {
-            if (u.getId().equals(currentAuction.getSellerId()) && u instanceof Seller) { auctionSeller = (Seller) u; break; }
-        }
+        Response iResp = ServerClient.getInstance().send("GET_ALL_ITEMS");
+        List<Item> allItems = iResp.isSuccess() ? (List<Item>) iResp.getData() : List.of();
+        Item auctionItem = allItems.stream().filter(i -> i.getId().equals(currentAuction.getItemId())).findFirst().orElse(null);
+
+        Response uResp = ServerClient.getInstance().send("GET_ALL_USERS");
+        List<User> allUsers = uResp.isSuccess() ? (List<User>) uResp.getData() : List.of();
+
+        Seller auctionSeller = allUsers.stream()
+                .filter(u -> u.getId().equals(currentAuction.getSellerId()) && u instanceof Seller)
+                .map(u -> (Seller) u).findFirst().orElse(null);
         currentAuction.finish(auctionItem, auctionSeller);
+        // Persist kết quả qua server
+        ServerClient.getInstance().send("UPDATE_AUCTION", currentAuction);
 
         String winnerId = currentAuction.getCurrentLeaderId();
         boolean isWinner = currentBidder != null && currentBidder.getId().equals(winnerId);
@@ -273,7 +296,7 @@ public class AuctionDetailController {
         Platform.runLater(() -> {
             if (winnerId != null) {
                 String winnerName = winnerId;
-                for (User u : AuctionManager.getInstance().getUsers())
+                for (User u : allUsers)
                     if (u.getId().equals(winnerId)) { winnerName = u.getFullName(); break; }
 
                 // FIX: Popup đẹp
@@ -328,11 +351,20 @@ public class AuctionDetailController {
             if (bidAmount <= currentPrice) { showError("⚠️ Giá phải cao hơn " + formatPrice(currentPrice) + "!"); return; }
             if (currentBidder != null && currentBidder.getBalance() < bidAmount) { showError("⚠️ Số dư không đủ! Hiện có: " + formatPrice((long) currentBidder.getBalance())); return; }
 
-            // FIX: Gọi model TRƯỚC — chỉ cập nhật UI nếu được chấp nhận
+            // Gọi model TRƯỚC — chỉ cập nhật UI nếu được chấp nhận
             boolean accepted = false;
             if (currentAuction != null) {
                 String id = currentBidder != null ? currentBidder.getId() : "guest";
                 accepted = currentAuction.placeBid(id, bidAmount, currentBidder);
+                if (accepted) {
+                    // Persist bid + auction state qua server
+                    BidTransaction newBid = currentAuction.getBidHistory().isEmpty()
+                            ? null : currentAuction.getBidHistory().get(currentAuction.getBidHistory().size() - 1);
+                    if (newBid != null) ServerClient.getInstance().send("PLACE_BID", newBid);
+                    ServerClient.getInstance().send("UPDATE_AUCTION", currentAuction);
+                    if (currentBidder != null)
+                        ServerClient.getInstance().send("UPDATE_BALANCE", currentBidder.getId(), currentBidder.getBalance());
+                }
             } else {
                 accepted = true;
             }

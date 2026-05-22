@@ -1,10 +1,10 @@
 package com.auction.auctionsystem;
 
-import com.auction.dao.UserDAO;
+import com.auction.client.ServerClient;
 import com.auction.model.user.Bidder;
 import com.auction.model.user.Seller;
 import com.auction.model.user.User;
-import com.auction.pattern.AuctionManager;
+import com.auction.server.Response;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
@@ -24,8 +24,6 @@ public class LoginController {
     @FXML private Button        loginButton;
     @FXML private Label         errorLabel;
     @FXML private Label         registerLink;
-
-    private final UserDAO userDAO = new UserDAO();
 
     @FXML
     public void initialize() {
@@ -50,22 +48,18 @@ public class LoginController {
             return;
         }
 
-        // Truy vấn MySQL – tự động check isActive trong query
-        User user = userDAO.login(email, password);
+        // Gửi request LOGIN qua socket → Server
+        Response resp = ServerClient.getInstance().send("LOGIN", email, password);
 
-        if (user == null) {
-            // Phân biệt lý do: sai mật khẩu hay bị khóa?
-            User found = userDAO.findByEmail(email);
-            if (found != null && !found.isActive()) {
-                errorLabel.setText("Tài khoản đã bị khóa. Liên hệ Admin!");
-            } else {
-                errorLabel.setText("Email hoặc mật khẩu không đúng!");
-            }
+        if (!resp.isSuccess()) {
+            errorLabel.setText(resp.getMessage());
             return;
         }
 
-        // Sync vào RAM của AuctionManager
-        AuctionManager.getInstance().reloadUser(email);
+        User user = (User) resp.getData();
+
+        // Reload lại user trong AuctionManager trên server
+        ServerClient.getInstance().send("RELOAD_USER", email);
 
         try {
             Stage stage = (Stage) emailField.getScene().getWindow();

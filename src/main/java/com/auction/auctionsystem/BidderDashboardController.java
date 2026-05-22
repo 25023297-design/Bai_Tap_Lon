@@ -1,10 +1,11 @@
 package com.auction.auctionsystem;
 
+import com.auction.client.ServerClient;
 import com.auction.model.Auction;
 import com.auction.model.BidTransaction;
 import com.auction.model.item.Item;
 import com.auction.model.user.Bidder;
-import com.auction.pattern.AuctionManager;
+import com.auction.server.Response;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -26,8 +27,7 @@ public class BidderDashboardController {
     @FXML private Label totalBidsLabel;
     @FXML private Label historyCountLabel;
     @FXML private Label depositMsg;
-
-    @FXML private TextField        depositField;
+    @FXML private TextField depositField;
 
     @FXML private TableView<BidTransaction>           myBidTable;
     @FXML private TableColumn<BidTransaction, String> histAuctionCol;
@@ -38,6 +38,8 @@ public class BidderDashboardController {
     @FXML private ListView<String> watchingList;
 
     private Bidder currentBidder;
+    private List<Auction> cachedAuctions = List.of();
+    private List<Item>    cachedItems    = List.of();
 
     private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("dd/MM HH:mm:ss");
 
@@ -50,15 +52,23 @@ public class BidderDashboardController {
         refreshAll();
     }
 
+    @SuppressWarnings("unchecked")
+    private void fetchData() {
+        Response aResp = ServerClient.getInstance().send("GET_ALL_AUCTIONS");
+        Response iResp = ServerClient.getInstance().send("GET_ALL_ITEMS");
+        cachedAuctions = aResp.isSuccess() ? (List<Auction>) aResp.getData() : List.of();
+        cachedItems    = iResp.isSuccess() ? (List<Item>)    iResp.getData() : List.of();
+    }
+
     private void setupBidHistoryTable() {
-        // FIX: Hiển thị tên sản phẩm thay vì ID phiên thô
         histAuctionCol.setCellValueFactory(d -> {
             String auctionId = d.getValue().getAuctionId();
-            // Tìm tên item từ auction
             String display = "Phiên #" + auctionId;
-            for (Auction a : AuctionManager.getInstance().getAuctions()) {
+            for (Auction a : cachedAuctions) {
                 if (a.getId().equals(auctionId)) {
-                    Item item = AuctionManager.getInstance().findItemById(a.getItemId());
+                    Item item = cachedItems.stream()
+                            .filter(i -> i.getId().equals(a.getItemId()))
+                            .findFirst().orElse(null);
                     if (item != null) display = item.getName();
                     break;
                 }
@@ -80,22 +90,23 @@ public class BidderDashboardController {
             return new SimpleStringProperty(display);
         });
 
-        // FIX: Thời gian thực từ BidTransaction.getBidTime()
         histTimeCol.setCellValueFactory(d -> {
             var ts = d.getValue().getBidTime();
             return new SimpleStringProperty(ts != null ? ts.format(DT_FMT) : "—");
         });
     }
 
+    @SuppressWarnings("unchecked")
     private void refreshAll() {
         if (currentBidder == null) return;
+        fetchData();
 
         balanceLabel.setText(String.format("%,.0f đ", currentBidder.getBalance()));
 
-        List<BidTransaction> myBids = AuctionManager.getInstance().getAuctions().stream()
-                .flatMap(a -> a.getBidHistory().stream())
-                .filter(b -> b.getBidderId().equals(currentBidder.getId()))
-                .collect(Collectors.toList());
+        // Lấy bid history từ server
+        Response bResp = ServerClient.getInstance().send("GET_BIDS_BY_BIDDER", currentBidder.getId());
+        List<BidTransaction> myBids = bResp.isSuccess()
+                ? (List<BidTransaction>) bResp.getData() : List.of();
 
         long won    = myBids.stream().filter(b -> b.getStatus() == BidTransaction.BidStatus.WON).count();
         long active = myBids.stream().filter(b -> b.getStatus() == BidTransaction.BidStatus.ACTIVE).count();
@@ -106,12 +117,13 @@ public class BidderDashboardController {
         historyCountLabel.setText(myBids.size() + " lần");
         myBidTable.getItems().setAll(myBids);
 
-        // FIX: Watching list hiển thị tên sản phẩm thật
         watchingList.getItems().clear();
-        AuctionManager.getInstance().getAuctions().stream()
+        cachedAuctions.stream()
                 .filter(a -> a.getStatus() == Auction.AuctionStatus.RUNNING)
                 .forEach(a -> {
-                    Item item = AuctionManager.getInstance().findItemById(a.getItemId());
+                    Item item = cachedItems.stream()
+                            .filter(i -> i.getId().equals(a.getItemId()))
+                            .findFirst().orElse(null);
                     String name = item != null ? item.getName() : "Phiên #" + a.getId();
                     watchingList.getItems().add(
                             "⚡  " + name + "  —  " + String.format("%,.0f đ", a.getCurrentHighestBid()));
@@ -124,14 +136,13 @@ public class BidderDashboardController {
     private void handleDeposit() {
         if (depositField == null) return;
         String input = depositField.getText().trim();
-        if (input.isEmpty()) {
-            setMsg("⚠️ Nhập số tiền cần nạp!", false); return;
-        }
+        if (input.isEmpty()) { setMsg("⚠️ Nhập số tiền cần nạp!", false); return; }
         try {
             double amount = Double.parseDouble(input.replaceAll("[^0-9.]", ""));
             if (amount <= 0) throw new NumberFormatException();
             currentBidder.deposit(amount);
-            AuctionManager.getInstance().persistBalance(currentBidder);
+            // Cập nhật số dư qua server
+            ServerClient.getInstance().send("UPDATE_BALANCE", currentBidder.getId(), currentBidder.getBalance());
             balanceLabel.setText(String.format("%,.0f đ", currentBidder.getBalance()));
             depositField.clear();
             setMsg("✅ Đã nạp " + String.format("%,.0f đ", amount)

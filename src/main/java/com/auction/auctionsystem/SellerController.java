@@ -3,7 +3,9 @@ package com.auction.auctionsystem;
 import com.auction.model.Auction;
 import com.auction.model.item.*;
 import com.auction.model.user.Seller;
-import com.auction.pattern.AuctionManager;
+import com.auction.client.ServerClient;
+import com.auction.server.Response;
+import java.util.List;
 import com.auction.pattern.ItemFactory;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.fxml.FXML;
@@ -148,9 +150,10 @@ public class SellerController {
 
         int itemCount  = currentSeller != null ? currentSeller.getTotalItemListed() : 0;
         double revenue = currentSeller != null ? currentSeller.getTotalRevenue()    : 0;
-        long activeCount = AuctionManager.getInstance().getAuctions().stream()
-                .filter(a -> currentSeller != null && a.getSellerId().equals(currentSeller.getId())
-                        && a.getStatus() == Auction.AuctionStatus.RUNNING).count();
+        Response aResp = ServerClient.getInstance().send("GET_AUCTIONS_BY_SELLER", currentSeller.getId());
+        List<Auction> myAuctions = aResp.isSuccess() ? (List<Auction>) aResp.getData() : List.of();
+        long activeCount = myAuctions.stream()
+                .filter(a -> a.getStatus() == Auction.AuctionStatus.RUNNING).count();
 
         revItemCountLabel.setText(String.valueOf(itemCount));
         revTotalLabel.setText(String.format("%,.0f đ", revenue));
@@ -158,24 +161,29 @@ public class SellerController {
         showFinishedAuctionsSummary();
     }
 
+    @SuppressWarnings("unchecked")
     private void showFinishedAuctionsSummary() {
         if (currentSeller == null) return;
-        List<Auction> finished = AuctionManager.getInstance().getAuctions().stream()
-                .filter(a -> a.getSellerId().equals(currentSeller.getId())
-                        && (a.getStatus() == Auction.AuctionStatus.FINISHED
-                        || a.getStatus() == Auction.AuctionStatus.PAID))
+        Response aResp2 = ServerClient.getInstance().send("GET_AUCTIONS_BY_SELLER", currentSeller.getId());
+        List<Auction> allMine = aResp2.isSuccess() ? (List<Auction>) aResp2.getData() : List.of();
+        List<Auction> finished = allMine.stream()
+                .filter(a -> a.getStatus() == Auction.AuctionStatus.FINISHED
+                        || a.getStatus() == Auction.AuctionStatus.PAID)
                 .collect(Collectors.toList());
         if (finished.isEmpty()) return;
 
         StringBuilder sb = new StringBuilder("📋 Kết quả các phiên đã hoàn thành:\n\n");
         for (Auction a : finished) {
-            Item item = AuctionManager.getInstance().findItemById(a.getItemId());
+            Response iResp2 = ServerClient.getInstance().send("GET_ALL_ITEMS");
+            @SuppressWarnings("unchecked") List<Item> allItems = iResp2.isSuccess() ? (List<Item>) iResp2.getData() : List.of();
+            Item item = allItems.stream().filter(i -> i.getId().equals(a.getItemId())).findFirst().orElse(null);
             String itemName   = item != null ? item.getName() : "ID: " + a.getItemId();
             String winnerId   = a.getCurrentLeaderId();
             String winnerName = "Không có";
             if (winnerId != null) {
-                for (var u : AuctionManager.getInstance().getUsers())
-                    if (u.getId().equals(winnerId)) { winnerName = u.getFullName(); break; }
+                Response uResp2 = ServerClient.getInstance().send("GET_ALL_USERS");
+                @SuppressWarnings("unchecked") List<com.auction.model.user.User> allUsers = uResp2.isSuccess() ? (List<com.auction.model.user.User>) uResp2.getData() : List.of();
+                winnerName = allUsers.stream().filter(u -> u.getId().equals(winnerId)).map(com.auction.model.user.User::getFullName).findFirst().orElse(winnerId);
             }
             sb.append("🔨 Phiên #").append(a.getId()).append(" — ").append(itemName).append("\n");
             sb.append("   🏆 Người thắng: ").append(winnerName).append("\n");
@@ -207,7 +215,9 @@ public class SellerController {
         itemActionCol.setCellValueFactory(d -> {
             // Tìm phiên liên quan đến item này
             String itemId = d.getValue().getId();
-            String auctionStatus = AuctionManager.getInstance().getAuctions().stream()
+            Response aRespCol = ServerClient.getInstance().send("GET_ALL_AUCTIONS");
+            @SuppressWarnings("unchecked") List<Auction> allAuctions = aRespCol.isSuccess() ? (List<Auction>) aRespCol.getData() : List.of();
+            String auctionStatus = allAuctions.stream()
                     .filter(a -> a.getItemId().equals(itemId))
                     .map(a -> switch (a.getStatus()) {
                         case RUNNING   -> "🟢 Đang đấu giá";
@@ -220,13 +230,14 @@ public class SellerController {
         });
     }
 
+    @SuppressWarnings("unchecked")
     private void loadMyItems() {
         itemTable.getItems().clear();
         if (currentSeller == null) return;
-        itemTable.getItems().addAll(
-                AuctionManager.getInstance().getItems().stream()
-                        .filter(i -> i.getSellerID().equals(currentSeller.getId()))
-                        .collect(Collectors.toList()));
+        Response resp = ServerClient.getInstance().send("GET_ITEMS_BY_SELLER", currentSeller.getId());
+        if (resp.isSuccess()) {
+            itemTable.getItems().addAll((List<Item>) resp.getData());
+        }
     }
 
     // ── UPLOAD ẢNH ──────────────────────────────────────────────────────
@@ -284,17 +295,14 @@ public class SellerController {
         }
         if (startPrice <= 0) { setFormError("⚠️ Giá khởi điểm phải lớn hơn 0!"); return; }
 
-        AuctionManager manager = AuctionManager.getInstance();
-
         Item newItem = createItemWithDetails(category, name, description, startPrice);
-        // Lưu đường dẫn ảnh vào description nếu có
         if (selectedImagePath != null && !selectedImagePath.isEmpty()) {
             newItem.setImagePath(selectedImagePath);
         }
         newItem.setStatus(Item.itemStatus.ACTIVE);
-        manager.addItem(newItem);
+        ServerClient.getInstance().send("ADD_ITEM", newItem);
         currentSeller.addItem();
-        manager.persistSeller(currentSeller);
+        ServerClient.getInstance().send("UPDATE_BALANCE", currentSeller.getId(), currentSeller.getTotalRevenue());
 
         Auction auction = new Auction(
                 newItem.getId(), currentSeller.getId(),
@@ -302,7 +310,7 @@ public class SellerController {
                 LocalDateTime.now().plusSeconds(totalSeconds),
                 startPrice);
         auction.setStatus(Auction.AuctionStatus.RUNNING);
-        manager.addAuction(auction);
+        ServerClient.getInstance().send("ADD_AUCTION", auction);
 
         setFormOk("✅ Đăng thành công! Phiên đã tạo.\n   " + newItem.getCategoryInfo());
         refreshStats(); loadMyItems(); clearForm();
