@@ -58,9 +58,6 @@ public class LoginController {
 
         User user = (User) resp.getData();
 
-        // Reload lại user trong AuctionManager trên server
-        ServerClient.getInstance().send("RELOAD_USER", email);
-
         try {
             Stage stage = (Stage) emailField.getScene().getWindow();
 

@@ -16,7 +16,7 @@ public class ItemDAO {
     public boolean insert(Item item) {
         String sql = """
             INSERT INTO items (id, name, description, starting_price, current_price,
-                seller_id, status, category, image_path,
+                seller_id, status, category, image_data,
                 artist, year_created, medium, certified,
                 brand, warranty_months, condition_type,
                 vehicle_type, vehicle_brand, vehicle_year, mileage)
@@ -32,7 +32,10 @@ public class ItemDAO {
             ps.setDouble(5, item.getCurrentPrice());
             ps.setString(6, item.getSellerID());
             ps.setString(7, item.getStatus().name());
-            ps.setString(9, item.getImagePath());
+            // image_data: lưu byte[] trực tiếp, null nếu không có ảnh
+            byte[] imgData = item.getImageData();
+            if (imgData != null) ps.setBytes(9, imgData);
+            else                 ps.setNull(9, Types.BLOB);
 
             // Mặc định null
             ps.setNull(10, Types.VARCHAR); ps.setNull(11, Types.INTEGER);
@@ -103,7 +106,7 @@ public class ItemDAO {
     }
 
     // ──────────────────────────── UPDATE ────────────────────────────
-    public boolean updateStatus(String itemId, Item.itemStatus status) {
+    public boolean updateStatus(String itemId, Item.ItemStatus status) {
         String sql = "UPDATE items SET status = ? WHERE id = ?";
         try (Connection conn = DatabaseManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -126,7 +129,7 @@ public class ItemDAO {
     public boolean updateItem(Item item) {
         String sql = """
             UPDATE items SET name=?, description=?, starting_price=?, current_price=?,
-                status=?, image_path=?,
+                status=?, image_data=?,
                 artist=?, year_created=?, medium=?, certified=?,
                 brand=?, warranty_months=?, condition_type=?,
                 vehicle_type=?, vehicle_brand=?, vehicle_year=?, mileage=?
@@ -139,7 +142,9 @@ public class ItemDAO {
             ps.setDouble(3, item.getStartingPrice());
             ps.setDouble(4, item.getCurrentPrice());
             ps.setString(5, item.getStatus().name());
-            ps.setString(6, item.getImagePath());
+            byte[] imgData = item.getImageData();
+            if (imgData != null) ps.setBytes(6, imgData);
+            else                 ps.setNull(6, Types.BLOB);
             // category-specific (default null)
             for (int i = 7; i <= 17; i++) ps.setNull(i, Types.VARCHAR);
             if (item instanceof Art a) {
@@ -182,7 +187,7 @@ public class ItemDAO {
         double currP    = rs.getDouble("current_price");
         String sellerId = rs.getString("seller_id");
         String statusStr= rs.getString("status");
-        String imgPath  = rs.getString("image_path");
+        byte[] imgData  = rs.getBytes("image_data");
 
         Item item = switch (category) {
             case "ART" -> new Art(name, desc, startP, sellerId,
@@ -199,8 +204,8 @@ public class ItemDAO {
         };
 
         item.setId(id);
-        item.setStatus(Item.itemStatus.valueOf(statusStr));
-        item.setImagePath(imgPath);
+        item.setStatus(Item.ItemStatus.valueOf(statusStr));
+        item.setImageData(imgData);
 
         // Đồng bộ current_price nếu khác starting_price
         if (currP > startP) item.updatePrice(currP);

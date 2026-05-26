@@ -10,7 +10,7 @@
       prefWidth="1200" prefHeight="750"
       style="-fx-background-color: #f4f6fb;">
 
-    <!-- SIDEBAR — sáng -->
+    <!-- SIDEBAR -->
     <VBox prefWidth="230" spacing="0"
           style="-fx-background-color: #1a1a2e;">
 
@@ -32,9 +32,14 @@
                    style="-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #f0a500;"/>
         </VBox>
 
+        <!-- Menu điều hướng -->
         <VBox spacing="2" style="-fx-padding: 14 10;">
             <Button text="🏠  Trang chủ đấu giá" prefWidth="210" onAction="#goToAuctionList"
                     style="-fx-background-color: rgba(240,165,0,0.15); -fx-text-fill: #f0a500;
+                           -fx-font-size: 12; -fx-alignment: CENTER_LEFT; -fx-padding: 11 14;
+                           -fx-background-radius: 8; -fx-cursor: hand; -fx-font-weight: bold;"/>
+            <Button text="⚡  Đến trang đấu giá" prefWidth="210" onAction="#goToAuctionList"
+                    style="-fx-background-color: rgba(21,101,192,0.18); -fx-text-fill: #60a5fa;
                            -fx-font-size: 12; -fx-alignment: CENTER_LEFT; -fx-padding: 11 14;
                            -fx-background-radius: 8; -fx-cursor: hand; -fx-font-weight: bold;"/>
             <Button text="🚪  Đăng xuất" prefWidth="210" onAction="#handleLogout"
@@ -43,19 +48,11 @@
                            -fx-background-radius: 8; -fx-cursor: hand;"/>
         </VBox>
 
-        <!-- Phiên đang theo dõi -->
-        <VBox spacing="8" style="-fx-padding: 14 10 0 10;" VBox.vgrow="ALWAYS">
-            <Label text="👁  Phiên đang diễn ra"
-                   style="-fx-font-size: 11; -fx-font-weight: bold; -fx-text-fill: #aaa;"/>
-            <ListView fx:id="watchingList" VBox.vgrow="ALWAYS"
-                      style="-fx-background-color: #16213e; -fx-background-radius: 8;
-                             -fx-border-color: #2a2a4a; -fx-border-radius: 8;
-                             -fx-control-inner-background: #16213e;
-                             -fx-font-size: 11; -fx-text-fill: #ccc;"/>
-        </VBox>
+        <!-- Spacer — KHÔNG có "Phiên đang diễn ra" -->
+        <Region VBox.vgrow="ALWAYS"/>
     </VBox>
 
-    <!-- MAIN CONTENT — nền sáng -->
+    <!-- MAIN CONTENT -->
     <VBox HBox.hgrow="ALWAYS" spacing="18"
           style="-fx-padding: 28; -fx-background-color: #f4f6fb;">
 
@@ -65,7 +62,7 @@
                    style="-fx-font-size: 22; -fx-font-weight: bold; -fx-text-fill: #1a1a2e;"/>
         </HBox>
 
-        <!-- Stats row — cards sáng -->
+        <!-- Stats row -->
         <HBox spacing="16">
             <VBox alignment="CENTER" spacing="6" prefWidth="170" prefHeight="100"
                   style="-fx-background-color: white; -fx-background-radius: 14;
@@ -97,9 +94,9 @@
             </VBox>
         </HBox>
 
-        <!-- Nạp tiền — card sáng -->
+        <!-- Nạp tiền -->
         <HBox spacing="16">
-            <VBox spacing="12" prefWidth="380"
+            <VBox spacing="12" prefWidth="420"
                   style="-fx-background-color: white; -fx-background-radius: 14;
                          -fx-padding: 20; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.07), 10, 0, 0, 3);">
                 <Label text="💳 Nạp tiền vào tài khoản"
@@ -119,25 +116,9 @@
                 <Label fx:id="depositMsg" text=""
                        style="-fx-font-size: 11; -fx-text-fill: #2e7d32;" wrapText="true"/>
             </VBox>
-
-            <!-- Gợi ý tham gia đấu giá -->
-            <VBox spacing="12" HBox.hgrow="ALWAYS"
-                  style="-fx-background-color: #e3f2fd; -fx-background-radius: 14;
-                         -fx-padding: 20; -fx-border-color: #90caf9;
-                         -fx-border-radius: 14; -fx-border-width: 1;">
-                <Label text="💡 Auto-Bid đã chuyển vào màn hình đấu giá!"
-                       style="-fx-font-size: 14; -fx-font-weight: bold; -fx-text-fill: #1565c0;" wrapText="true"/>
-                <Label text="Vào chi tiết phiên bất kỳ → tìm panel 🤖 Auto-Bid\nĐiền giá tối đa + bước giá rồi bật."
-                       wrapText="true"
-                       style="-fx-font-size: 12; -fx-text-fill: #1565c0;"/>
-                <Button text="🏠 Đến trang đấu giá →" onAction="#goToAuctionList"
-                        style="-fx-background-color: #1565c0; -fx-text-fill: white;
-                               -fx-background-radius: 8; -fx-padding: 9 18;
-                               -fx-cursor: hand; -fx-font-size: 12; -fx-font-weight: bold;"/>
-            </VBox>
         </HBox>
 
-        <!-- Lịch sử đặt giá — nền trắng -->
+        <!-- Lịch sử đặt giá -->
         <VBox spacing="12" VBox.vgrow="ALWAYS"
               style="-fx-background-color: white; -fx-background-radius: 14;
                      -fx-padding: 20; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.07), 10, 0, 0, 3);">

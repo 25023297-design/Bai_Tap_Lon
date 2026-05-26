@@ -2,11 +2,15 @@ module com.auction.auctionsystem {
     // Java modules
     requires java.base;
     requires java.sql;          // ✅ MySQL JDBC
+    requires java.desktop;      // ✅ BufferedImage, ImageIO (xử lý ảnh)
 
     // JavaFX modules
     requires javafx.controls;
     requires javafx.fxml;
     requires javafx.graphics;
+
+    // ✅ HikariCP connection pool
+    requires com.zaxxer.hikari;
 
     // Open packages for JavaFX FXML reflection
     opens com.auction.auctionsystem to javafx.fxml;

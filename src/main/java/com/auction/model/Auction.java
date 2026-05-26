@@ -5,6 +5,7 @@ import com.auction.model.user.Bidder;
 import com.auction.model.user.Seller;
 import com.auction.model.user.User;
 import com.auction.pattern.AuctionManager;
+import com.auction.pattern.AutoBidObserver;
 import com.auction.pattern.BidObserver;
 
 import java.time.LocalDateTime;
@@ -52,6 +53,10 @@ public class Auction extends Entity {
     }
 
     public synchronized boolean placeBid(String bidderId, double amount, User user) {
+        return placeBidInternal(bidderId, amount, user, false);
+    }
+
+    public synchronized boolean placeBidInternal(String bidderId, double amount, User user, boolean isAutoBid) {
         if (status != AuctionStatus.RUNNING) {
             System.out.println("Lỗi: Phiên không đang chạy! Trạng thái: " + status);
             return false;
@@ -115,6 +120,8 @@ public class Auction extends Entity {
         }
 
         notifyObservers(bidderId, amount);
+
+
         AuctionManager.getInstance().saveAuction(this);
         AuctionManager.getInstance().saveBid(newBid);
         AuctionManager.getInstance().persistBalance(newBidder);
@@ -131,19 +138,22 @@ public class Auction extends Entity {
                 if (bid.getStatus() == BidTransaction.BidStatus.ACTIVE)
                     bid.setStatus(BidTransaction.BidStatus.WON);
             }
-            if (item   != null) item.setStatus(Item.itemStatus.SOLD);
+            if (item   != null) item.setStatus(Item.ItemStatus.SOLD);
             if (seller != null) {
                 seller.receivePayment(this.currentHighestBid);
                 AuctionManager.getInstance().persistSeller(seller);
             }
         } else {
             this.status = AuctionStatus.CANCELLED;
-            if (item != null) item.setStatus(Item.itemStatus.ACTIVE);
+            if (item != null) item.setStatus(Item.ItemStatus.ACTIVE);
         }
 
         AuctionManager.getInstance().saveAuction(this);
         if (item != null) AuctionManager.getInstance().saveItem(item);
     }
+
+
+
 
     // ── Observer pattern ─────────────────────────────────────────────────
     public void addObserver(BidObserver observer) {
@@ -157,7 +167,15 @@ public class Auction extends Entity {
 
     private void notifyObservers(String bidderId, double newPrice) {
         if (observers == null) return;
-        for (BidObserver o : observers) o.onNewBid(getId(), bidderId, newPrice);
+        // Snapshot + sort: AutoBidObserver đăng ký trước được xử lý trước (ưu tiên thời gian)
+        // Observer thường (BidderObserver) không có registeredAt → giữ nguyên thứ tự
+        List<BidObserver> sorted = new java.util.ArrayList<>(observers);
+        sorted.sort((a, b) -> {
+            long tA = (a instanceof AutoBidObserver ao) ? ao.getEntry().getRegisteredAt() : Long.MAX_VALUE;
+            long tB = (b instanceof AutoBidObserver bo) ? bo.getEntry().getRegisteredAt() : Long.MAX_VALUE;
+            return Long.compare(tA, tB);
+        });
+        for (BidObserver o : sorted) o.onNewBid(getId(), bidderId, newPrice);
     }
 
     // ── Getters ──────────────────────────────────────────────────────────

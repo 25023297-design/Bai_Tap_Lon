@@ -24,52 +24,18 @@ public class BidTransaction implements Serializable {
         return String.format("[%s] %s: %.0f VND (%s)", bidTime, bidderId, amount, status);
     }
 
-    // Getter cho auctionId (THÊM MỚI - giải quyết lỗi)
-    public String getAuctionId() {
-        return auctionId;
-    }
+    public String getAuctionId() { return auctionId; }
+    public String getBidderId()  { return bidderId; }
+    public double getAmount()    { return amount; }
+    public BidStatus getStatus() { return status; }
+    public LocalDateTime getBidTime() { return bidTime; }
 
-    // Getter cho bidderId
-    public String getBidderId() {
-        return bidderId;
-    }
+    public void setStatus(BidStatus status)         { this.status = status; }
+    public void setBidTime(LocalDateTime bidTime)   { this.bidTime = bidTime; }
+    public void setAuctionId(String auctionId)      { this.auctionId = auctionId; }
+    public void setBidderId(String bidderId)        { this.bidderId = bidderId; }
+    public void setAmount(double amount)            { this.amount = amount; }
 
-    // Getter cho amount
-    public double getAmount() {
-        return amount;
-    }
-
-    // Getter cho status
-    public BidStatus getStatus() {
-        return status;
-    }
-
-    // Getter cho bidTime
-    public LocalDateTime getBidTime() {
-        return bidTime;
-    }
-
-    // Setter cho status
-    public void setStatus(BidStatus status) {
-        this.status = status;
-    }
-
-    // Optional: Thêm setter cho auctionId nếu cần
-    public void setAuctionId(String auctionId) {
-        this.auctionId = auctionId;
-    }
-
-    // Optional: Thêm setter cho bidderId nếu cần
-    public void setBidderId(String bidderId) {
-        this.bidderId = bidderId;
-    }
-
-    // Optional: Thêm setter cho amount nếu cần
-    public void setAmount(double amount) {
-        this.amount = amount;
-    }
-
-    // Optional: Thêm toString method cho dễ debug
     @Override
     public String toString() {
         return String.format("BidTransaction{auctionId='%s', bidderId='%s', amount=%.0f, status=%s, bidTime=%s}",

@@ -32,7 +32,6 @@ public class Seller extends User {
     public double getTotalRevenue()    { return totalRevenue; }
     public int    getTotalItemListed() { return totalItemListed; }
 
-    // Setters cần cho DB restore
     public void setTotalRevenue(double v)    { this.totalRevenue = v; }
     public void setTotalItemListed(int v)    { this.totalItemListed = v; }
 }

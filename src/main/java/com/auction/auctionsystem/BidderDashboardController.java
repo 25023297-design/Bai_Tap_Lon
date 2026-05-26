@@ -63,29 +63,28 @@ public class BidderDashboardController {
     private void setupBidHistoryTable() {
         histAuctionCol.setCellValueFactory(d -> {
             String auctionId = d.getValue().getAuctionId();
-            String display = "Phiên #" + auctionId;
+            // Tìm tên item qua auction
             for (Auction a : cachedAuctions) {
                 if (a.getId().equals(auctionId)) {
                     Item item = cachedItems.stream()
                             .filter(i -> i.getId().equals(a.getItemId()))
                             .findFirst().orElse(null);
-                    if (item != null) display = item.getName();
+                    if (item != null) return new SimpleStringProperty(item.getName());
                     break;
                 }
             }
-            return new SimpleStringProperty(display);
+            return new SimpleStringProperty("Phiên #" + auctionId.substring(0, 6));
         });
 
         histAmountCol.setCellValueFactory(d ->
                 new SimpleStringProperty(String.format("%,.0f đ", d.getValue().getAmount())));
 
         histStatusCol.setCellValueFactory(d -> {
-            String display = switch (d.getValue().getStatus().toString()) {
-                case "ACTIVE"    -> "🟢 Đang dẫn";
-                case "OUTBID"    -> "🔴 Bị vượt";
-                case "WON"       -> "🏆 Thắng";
-                case "CANCELLED" -> "⚫ Đã hủy";
-                default          -> d.getValue().getStatus().toString();
+            String display = switch (d.getValue().getStatus()) {
+                case ACTIVE    -> "🏅 Đang dẫn đầu";
+                case OUTBID    -> "🔴 Đã bị vượt";
+                case WON       -> "🏆 Thắng phiên";
+                case CANCELLED -> "⚫ Phiên bị hủy";
             };
             return new SimpleStringProperty(display);
         });
@@ -108,6 +107,50 @@ public class BidderDashboardController {
         List<BidTransaction> myBids = bResp.isSuccess()
                 ? (List<BidTransaction>) bResp.getData() : List.of();
 
+        // Tính lại status đúng cho từng bid dựa trên thực tế:
+        // - Lấy tất cả bids của từng phiên → bid cao nhất = ACTIVE/WON, còn lại = OUTBID
+        // Không dựa vào status DB vì có thể chưa được MARK_ALL_OUTBID kịp
+        java.util.Map<String, List<BidTransaction>> bidsByAuction = new java.util.HashMap<>();
+        for (BidTransaction b : myBids) {
+            bidsByAuction.computeIfAbsent(b.getAuctionId(), k -> new java.util.ArrayList<>()).add(b);
+        }
+        for (Auction a : cachedAuctions) {
+            List<BidTransaction> auctionBids = bidsByAuction.get(a.getId());
+            if (auctionBids == null) continue;
+
+            // Fetch tất cả bids của phiên này để biết ai đang thực sự dẫn đầu
+            Response allBidsResp = ServerClient.getInstance().send("GET_BIDS_BY_AUCTION", a.getId());
+            double maxBid = 0;
+            String leaderId = null;
+            if (allBidsResp.isSuccess()) {
+                List<BidTransaction> allBids = (List<BidTransaction>) allBidsResp.getData();
+                for (BidTransaction b : allBids) {
+                    if (b.getAmount() > maxBid) { maxBid = b.getAmount(); leaderId = b.getBidderId(); }
+                }
+            }
+            boolean auctionEnded = a.getStatus() == Auction.AuctionStatus.FINISHED
+                    || a.getStatus() == Auction.AuctionStatus.PAID
+                    || a.getStatus() == Auction.AuctionStatus.CANCELLED;
+
+            final double finalMax = maxBid;
+            final String finalLeader = leaderId;
+            for (BidTransaction myBid : auctionBids) {
+                if (a.getStatus() == Auction.AuctionStatus.CANCELLED) {
+                    myBid.setStatus(BidTransaction.BidStatus.CANCELLED);
+                } else if (myBid.getAmount() < finalMax) {
+                    // Có bid cao hơn → bị vượt
+                    myBid.setStatus(BidTransaction.BidStatus.OUTBID);
+                } else if (myBid.getAmount() == finalMax) {
+                    // Bid cao nhất: WON nếu phiên đã kết thúc, ACTIVE nếu còn chạy
+                    if (auctionEnded && currentBidder.getId().equals(finalLeader)) {
+                        myBid.setStatus(BidTransaction.BidStatus.WON);
+                    } else {
+                        myBid.setStatus(BidTransaction.BidStatus.ACTIVE);
+                    }
+                }
+            }
+        }
+
         long won    = myBids.stream().filter(b -> b.getStatus() == BidTransaction.BidStatus.WON).count();
         long active = myBids.stream().filter(b -> b.getStatus() == BidTransaction.BidStatus.ACTIVE).count();
 
@@ -117,10 +160,10 @@ public class BidderDashboardController {
         historyCountLabel.setText(myBids.size() + " lần");
         myBidTable.getItems().setAll(myBids);
 
-        watchingList.getItems().clear();
+        if (watchingList != null) watchingList.getItems().clear();
         cachedAuctions.stream()
                 .filter(a -> a.getStatus() == Auction.AuctionStatus.RUNNING)
-                .forEach(a -> {
+                .forEach(a -> { if (watchingList == null) return;
                     Item item = cachedItems.stream()
                             .filter(i -> i.getId().equals(a.getItemId()))
                             .findFirst().orElse(null);
@@ -128,7 +171,7 @@ public class BidderDashboardController {
                     watchingList.getItems().add(
                             "⚡  " + name + "  —  " + String.format("%,.0f đ", a.getCurrentHighestBid()));
                 });
-        if (watchingList.getItems().isEmpty())
+        if (watchingList != null && watchingList.getItems().isEmpty())
             watchingList.getItems().add("Không có phiên nào đang chạy");
     }
 

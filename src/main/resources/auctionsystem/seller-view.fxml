@@ -19,9 +19,6 @@
             <Label text="/ Quản lý sản phẩm"
                    style="-fx-font-size: 14; -fx-text-fill: #aaa;"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Button text="📋 Danh sách đấu giá" onAction="#goToAuctionList"
-                    style="-fx-background-color: transparent; -fx-text-fill: #aaa;
-                           -fx-font-size: 12; -fx-cursor: hand;"/>
             <Label fx:id="sellerNameLabel" text="👤 Seller"
                    style="-fx-font-size: 13; -fx-text-fill: #aaa;"/>
             <Button text="Đăng xuất" onAction="#handleLogout"
@@ -41,17 +38,17 @@
                 <Label text="MENU"
                        style="-fx-font-size: 10; -fx-text-fill: #aaa; -fx-font-weight: bold;"/>
                 <Region prefHeight="8"/>
-                <Button text="📦  Sản phẩm của tôi" maxWidth="Infinity"
+                <Button fx:id="navMyItemsBtn" text="📦  Sản phẩm của tôi" maxWidth="Infinity"
                         onAction="#showMyItems"
                         style="-fx-background-color: #1a1a2e; -fx-text-fill: white;
                                -fx-background-radius: 8; -fx-padding: 10 14;
                                -fx-cursor: hand; -fx-font-size: 12; -fx-alignment: CENTER_LEFT;"/>
-                <Button text="➕  Đăng sản phẩm mới" maxWidth="Infinity"
+                <Button fx:id="navAddItemBtn" text="➕  Đăng sản phẩm mới" maxWidth="Infinity"
                         onAction="#showAddForm"
                         style="-fx-background-color: transparent; -fx-text-fill: #444;
                                -fx-background-radius: 8; -fx-padding: 10 14;
                                -fx-cursor: hand; -fx-font-size: 12; -fx-alignment: CENTER_LEFT;"/>
-                <Button text="💰  Doanh thu" maxWidth="Infinity"
+                <Button fx:id="navRevenueBtn" text="💰  Doanh thu" maxWidth="Infinity"
                         onAction="#showRevenue"
                         style="-fx-background-color: transparent; -fx-text-fill: #444;
                                -fx-background-radius: 8; -fx-padding: 10 14;
@@ -88,9 +85,10 @@
                             <TableColumn fx:id="itemNameCol"       text="Tên sản phẩm"   prefWidth="200"/>
                             <TableColumn fx:id="itemCategoryCol"   text="Loại"            prefWidth="100"/>
                             <TableColumn fx:id="itemStartPriceCol" text="Giá khởi điểm"  prefWidth="130"/>
-                            <TableColumn fx:id="itemStatusCol"     text="Trạng thái"      prefWidth="110"/>
-                            <!-- FIX: Chỉ Admin mới được sửa/xóa → cột action ẩn với Seller -->
-                            <TableColumn fx:id="itemActionCol"     text="Trạng thái phiên" prefWidth="160"/>
+
+                            <TableColumn fx:id="itemActionCol"     text="Trạng thái phiên" prefWidth="130"/>
+                            <TableColumn fx:id="itemWinnerCol"     text="🏆 Người thắng"   prefWidth="150"/>
+                            <TableColumn fx:id="itemFinalPriceCol" text="💰 Giá cuối"       prefWidth="130"/>
                         </columns>
                         <placeholder>
                             <Label text="Chưa có sản phẩm. Bấm ➕ để đăng mới!"
@@ -141,6 +139,23 @@
                                    style="-fx-font-size: 11; -fx-text-fill: #e65100;"/>
                         </VBox>
                     </HBox>
+                    <Separator/>
+                    <Label text="📋 Chi tiết các phiên đã kết thúc"
+                           style="-fx-font-size: 14; -fx-font-weight: bold; -fx-text-fill: #1a1a2e;"/>
+                    <TableView fx:id="revAuctionTable" prefHeight="250"
+                               style="-fx-background-color: transparent; -fx-border-color: #e0e0e0;
+                                      -fx-border-radius: 8;">
+                        <columns>
+                            <TableColumn fx:id="revItemNameCol"   text="Sản phẩm"      prefWidth="200"/>
+                            <TableColumn fx:id="revWinnerCol"     text="🏆 Người thắng" prefWidth="180"/>
+                            <TableColumn fx:id="revFinalPriceCol" text="💰 Doanh thu"   prefWidth="160"/>
+                            <TableColumn fx:id="revStatusCol"     text="Trạng thái"     prefWidth="130"/>
+                        </columns>
+                        <placeholder>
+                            <Label text="Chưa có phiên nào kết thúc"
+                                   style="-fx-text-fill: #aaa; -fx-font-size: 13;"/>
+                        </placeholder>
+                    </TableView>
                 </VBox>
 
                 <!-- FORM THÊM MỚI (chỉ đăng — không sửa/xóa) -->
@@ -213,13 +228,42 @@
                                     <Label text="g" style="-fx-text-fill: #888; -fx-font-size: 11;"/>
                                 </HBox>
 
+                                <!-- Thời gian trước khi bắt đầu (delay) -->
+                                <Label text="Bắt đầu sau"
+                                       GridPane.columnIndex="0" GridPane.rowIndex="2"
+                                       style="-fx-font-size: 12; -fx-font-weight: bold; -fx-text-fill: #555;"/>
+                                <Label text="(để trống = ngay lập tức)"
+                                       GridPane.columnIndex="1" GridPane.rowIndex="2"
+                                       style="-fx-font-size: 10; -fx-text-fill: #aaa;"/>
+                                <Label text="Thời gian chờ"
+                                       GridPane.columnIndex="2" GridPane.rowIndex="2"
+                                       style="-fx-font-size: 12; -fx-font-weight: bold; -fx-text-fill: #555;"/>
+                                <HBox spacing="5" alignment="CENTER_LEFT"
+                                      GridPane.columnIndex="3" GridPane.rowIndex="2">
+                                    <TextField fx:id="delayHoursField" promptText="Giờ" prefWidth="48"
+                                               style="-fx-background-radius: 8; -fx-border-radius: 8;
+                                                      -fx-border-color: #f0a500; -fx-padding: 8;
+                                                      -fx-font-size: 12; -fx-text-alignment: center;"/>
+                                    <Label text="g" style="-fx-text-fill: #888; -fx-font-size: 11;"/>
+                                    <TextField fx:id="delayMinutesField" promptText="Phút" prefWidth="48"
+                                               style="-fx-background-radius: 8; -fx-border-radius: 8;
+                                                      -fx-border-color: #f0a500; -fx-padding: 8;
+                                                      -fx-font-size: 12; -fx-text-alignment: center;"/>
+                                    <Label text="p" style="-fx-text-fill: #888; -fx-font-size: 11;"/>
+                                    <TextField fx:id="delaySecondsField" promptText="Giây" prefWidth="48"
+                                               style="-fx-background-radius: 8; -fx-border-radius: 8;
+                                                      -fx-border-color: #f0a500; -fx-padding: 8;
+                                                      -fx-font-size: 12; -fx-text-alignment: center;"/>
+                                    <Label text="g" style="-fx-text-fill: #888; -fx-font-size: 11;"/>
+                                </HBox>
+
                                 <!-- Mô tả -->
                                 <Label text="Mô tả sản phẩm"
-                                       GridPane.columnIndex="0" GridPane.rowIndex="2"
+                                       GridPane.columnIndex="0" GridPane.rowIndex="3"
                                        style="-fx-font-size: 12; -fx-font-weight: bold; -fx-text-fill: #555;"/>
                                 <TextArea fx:id="descriptionArea" promptText="Mô tả chi tiết..."
                                           prefRowCount="3" prefWidth="240"
-                                          GridPane.columnIndex="1" GridPane.rowIndex="2"
+                                          GridPane.columnIndex="1" GridPane.rowIndex="3"
                                           GridPane.columnSpan="3"
                                           style="-fx-background-radius: 8; -fx-border-radius: 8;
                                                  -fx-border-color: #ddd; -fx-font-size: 12;"/>

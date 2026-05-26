@@ -43,6 +43,6 @@ public class Bidder extends User {
     }
 
     public double getBalance()          { return balance; }
-    // FIX: setter để persist balance
+
     public void setBalance(double balance) { this.balance = balance; }
 }

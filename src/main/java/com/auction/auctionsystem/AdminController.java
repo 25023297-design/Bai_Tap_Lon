@@ -2,11 +2,15 @@ package com.auction.auctionsystem;
 
 import com.auction.client.ServerClient;
 import com.auction.model.Auction;
+import com.auction.model.BidTransaction;
 import com.auction.model.item.Item;
 import com.auction.model.user.Bidder;
 import com.auction.model.user.Seller;
 import com.auction.model.user.User;
 import com.auction.server.Response;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -15,21 +19,23 @@ import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.stream.Collectors;
 
 public class AdminController {
 
     @FXML private Label statUsers;
     @FXML private Label statAuctions;
-    @FXML private Label statItems;
     @FXML private Label pageTitleLabel;
     @FXML private TextField searchField;
     @FXML private VBox userPane;
     @FXML private VBox auctionPane;
-    @FXML private VBox itemPane;
     @FXML private TableView<User>    userTable;
     @FXML private TableColumn<User, String> userNameCol;
     @FXML private TableColumn<User, String> userEmailCol;
@@ -39,34 +45,117 @@ public class AdminController {
     @FXML private TableView<Auction> auctionTable;
     @FXML private TableColumn<Auction, String> aucIdCol;
     @FXML private TableColumn<Auction, String> aucItemCol;
+    @FXML private TableColumn<Auction, String> aucSellerCol;
     @FXML private TableColumn<Auction, String> aucPriceCol;
     @FXML private TableColumn<Auction, String> aucStatusCol;
     @FXML private TableColumn<Auction, String> aucWinnerCol;
     @FXML private TableColumn<Auction, String> aucActionCol;
-    @FXML private TableView<Item>    itemTable;
-    @FXML private TableColumn<Item, String> itemNameCol2;
-    @FXML private TableColumn<Item, String> itemSellerCol;
-    @FXML private TableColumn<Item, String> itemPriceCol;
-    @FXML private TableColumn<Item, String> itemStatusCol2;
-    @FXML private TableColumn<Item, String> itemActionCol2;
+
+    // Sidebar nav buttons để highlight active
+    @FXML private Button btnUsers;
+    @FXML private Button btnAuctions;
 
     // Cache dữ liệu lấy từ server
     private List<User>    users;
     private List<Auction> auctions;
     private List<Item>    items;
+    // Cache bids theo auctionId — fetch 1 lần cho toàn bộ bảng, tránh gọi server mỗi cell
+    private Map<String, List<BidTransaction>> bidsCache = new HashMap<>();
+
+    // Auto-refresh timer
+    private Timeline refreshTimer;
+    // Cache hash trạng thái auctions — tránh rebuild UI khi không có thay đổi
+    private String lastAuctionHash = "";
+
+    private static final String NAV_ACTIVE =
+            "-fx-background-color: #1a1a2e; -fx-text-fill: white;" +
+                    "-fx-background-radius: 8; -fx-padding: 10 14;" +
+                    "-fx-cursor: hand; -fx-font-size: 12; -fx-alignment: CENTER_LEFT;";
+    private static final String NAV_INACTIVE =
+            "-fx-background-color: transparent; -fx-text-fill: #444;" +
+                    "-fx-background-radius: 8; -fx-padding: 10 14;" +
+                    "-fx-cursor: hand; -fx-font-size: 12; -fx-alignment: CENTER_LEFT;";
 
     @FXML
     public void initialize() {
         fetchAllData();
         setupUserTable();
         setupAuctionTable();
-        setupItemTable();
         refreshStats();
         loadUsers();
+        updateNavHighlight("USERS");
         searchField.textProperty().addListener((obs, o, n) -> filterCurrentPane(n));
+
+        // Auto-refresh mỗi 1 giây: kiểm tra thay đổi trên background thread
+        // Chỉ update UI khi có thay đổi thực sự — tránh nhấp nháy
+        refreshTimer = new Timeline(new KeyFrame(Duration.seconds(1), e ->
+                new Thread(() -> {
+                    Response aResp = ServerClient.getInstance().send("GET_ALL_AUCTIONS");
+                    @SuppressWarnings("unchecked")
+                    List<Auction> freshAuctions = aResp.isSuccess() ? (List<Auction>) aResp.getData() : auctions;
+
+                    // Tự động chuyển trạng thái OPEN → RUNNING và RUNNING → FINISHED
+                    boolean statusChanged = false;
+                    for (Auction a : freshAuctions) {
+                        if (a.getStatus() == Auction.AuctionStatus.OPEN
+                                && a.getStartTime() != null
+                                && java.time.LocalDateTime.now().isAfter(a.getStartTime())) {
+                            a.setStatus(Auction.AuctionStatus.RUNNING);
+                            ServerClient.getInstance().send("UPDATE_AUCTION_STATUS",
+                                    a.getId(), Auction.AuctionStatus.RUNNING);
+                            statusChanged = true;
+                        } else if (a.getStatus() == Auction.AuctionStatus.RUNNING
+                                && a.getEndTime() != null
+                                && java.time.LocalDateTime.now().isAfter(a.getEndTime())) {
+                            a.setStatus(Auction.AuctionStatus.FINISHED);
+                            ServerClient.getInstance().send("UPDATE_AUCTION_STATUS",
+                                    a.getId(), Auction.AuctionStatus.FINISHED);
+                            statusChanged = true;
+                        }
+                    }
+
+                    // Tạo hash trạng thái để kiểm tra thay đổi
+                    StringBuilder sb = new StringBuilder();
+                    for (Auction a : freshAuctions)
+                        sb.append(a.getId()).append(a.getStatus()).append((long)a.getCurrentHighestBid()).append(";");
+                    String newHash = sb.toString();
+                    if (newHash.equals(lastAuctionHash) && !statusChanged) return;
+                    lastAuctionHash = newHash;
+
+                    // Có thay đổi → fetch đầy đủ và update UI
+                    Response uResp = ServerClient.getInstance().send("GET_ALL_USERS");
+                    Response iResp = ServerClient.getInstance().send("GET_ALL_ITEMS");
+                    @SuppressWarnings("unchecked")
+                    List<User>    freshUsers = uResp.isSuccess() ? (List<User>)    uResp.getData() : users;
+                    @SuppressWarnings("unchecked")
+                    List<Item>    freshItems = iResp.isSuccess() ? (List<Item>)    iResp.getData() : items;
+
+                    Map<String, List<BidTransaction>> freshBidsCache = new HashMap<>();
+                    for (Auction a : freshAuctions) {
+                        Response bResp = ServerClient.getInstance().send("GET_BIDS_BY_AUCTION", a.getId());
+                        if (bResp.isSuccess()) {
+                            @SuppressWarnings("unchecked")
+                            List<BidTransaction> bids = (List<BidTransaction>) bResp.getData();
+                            freshBidsCache.put(a.getId(), bids);
+                        }
+                    }
+
+                    Platform.runLater(() -> {
+                        users      = freshUsers;
+                        auctions   = freshAuctions;
+                        items      = freshItems;
+                        bidsCache  = freshBidsCache;
+                        refreshStats();
+                        if (auctionPane.isVisible()) loadAuctions();
+                        else if (userPane.isVisible()) loadUsers();
+                    });
+                }, "admin-refresh").start()
+        ));
+        refreshTimer.setCycleCount(Timeline.INDEFINITE);
+        refreshTimer.play();
     }
 
-    /** Lấy toàn bộ dữ liệu từ Server một lần */
+    /** Lấy toàn bộ dữ liệu từ Server một lần, kèm batch bids */
     @SuppressWarnings("unchecked")
     private void fetchAllData() {
         Response uResp = ServerClient.getInstance().send("GET_ALL_USERS");
@@ -75,29 +164,42 @@ public class AdminController {
         users    = uResp.isSuccess() ? (List<User>)    uResp.getData() : List.of();
         auctions = aResp.isSuccess() ? (List<Auction>) aResp.getData() : List.of();
         items    = iResp.isSuccess() ? (List<Item>)    iResp.getData() : List.of();
+
+        // Batch fetch bids cho tất cả auctions
+        bidsCache = new HashMap<>();
+        for (Auction a : auctions) {
+            Response bResp = ServerClient.getInstance().send("GET_BIDS_BY_AUCTION", a.getId());
+            if (bResp.isSuccess()) {
+                bidsCache.put(a.getId(), (List<BidTransaction>) bResp.getData());
+            }
+        }
     }
 
-    @FXML private void handleLogout() { navigate("/auctionsystem/login-view.fxml", 900, 600); }
+    /** Cập nhật highlight sidebar */
+    private void updateNavHighlight(String active) {
+        if (btnUsers    != null) btnUsers.setStyle("USERS".equals(active)    ? NAV_ACTIVE : NAV_INACTIVE);
+        if (btnAuctions != null) btnAuctions.setStyle("AUCTIONS".equals(active) ? NAV_ACTIVE : NAV_INACTIVE);
+    }
+
+    @FXML private void handleLogout() {
+        if (refreshTimer != null) refreshTimer.stop();
+        navigate("/auctionsystem/login-view.fxml", 900, 600);
+    }
 
     @FXML
     private void showUsers() {
         pageTitleLabel.setText("👥 Quản lý người dùng");
-        show(userPane); hide(auctionPane); hide(itemPane);
+        show(userPane); hide(auctionPane);
+        updateNavHighlight("USERS");
         fetchAllData(); loadUsers();
     }
 
     @FXML
     private void showAuctions() {
         pageTitleLabel.setText("🔨 Quản lý phiên đấu giá");
-        show(auctionPane); hide(userPane); hide(itemPane);
+        show(auctionPane); hide(userPane);
+        updateNavHighlight("AUCTIONS");
         fetchAllData(); loadAuctions();
-    }
-
-    @FXML
-    private void showItems() {
-        pageTitleLabel.setText("📦 Quản lý sản phẩm");
-        show(itemPane); hide(userPane); hide(auctionPane);
-        fetchAllData(); loadItems();
     }
 
     private void setupUserTable() {
@@ -105,7 +207,20 @@ public class AdminController {
         userEmailCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getEmail()));
         userRoleCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getRole().toString()));
         userStatusCol.setCellValueFactory(d ->
-                new SimpleStringProperty(d.getValue().isActive() ? "✅ Hoạt động" : "🔒 Bị khóa"));
+                new SimpleStringProperty(d.getValue().isActive() ? "ACTIVE" : "LOCKED"));
+        userStatusCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String val, boolean empty) {
+                super.updateItem(val, empty);
+                if (empty || val == null) { setText(null); setStyle(""); return; }
+                if ("ACTIVE".equals(val)) {
+                    setText("● Hoạt động");
+                    setStyle("-fx-text-fill: #1b7a34; -fx-font-weight: bold;");
+                } else {
+                    setText("● Bị khóa");
+                    setStyle("-fx-text-fill: #c62828; -fx-font-weight: bold;");
+                }
+            }
+        });
 
         userActionCol.setCellFactory(col -> new TableCell<>() {
             private final Button banBtn   = new Button("🔒 Khóa");
@@ -148,21 +263,65 @@ public class AdminController {
             return new SimpleStringProperty(item != null ? item.getName() : "ID: " + itemId);
         });
 
-        aucPriceCol.setCellValueFactory(d ->
-                new SimpleStringProperty(String.format("%,.0f đ", d.getValue().getCurrentHighestBid())));
+        aucSellerCol.setCellValueFactory(d ->
+                new SimpleStringProperty(resolveUserName(d.getValue().getSellerId())));
 
-        aucStatusCol.setCellValueFactory(d -> {
-            String display = switch (d.getValue().getStatus().toString()) {
-                case "OPEN"      -> "🟡 Sắp diễn ra";
-                case "RUNNING"   -> "🟢 Đang diễn ra";
-                case "FINISHED"  -> "✅ Đã kết thúc";
-                case "CANCELLED" -> "❌ Đã hủy";
-                default          -> d.getValue().getStatus().toString();
-            };
-            return new SimpleStringProperty(display);
+        // Dùng bidsCache thay vì gọi server từng cell — không lag nữa
+        aucPriceCol.setCellValueFactory(d -> {
+            String aId = d.getValue().getId();
+            double price = d.getValue().getCurrentHighestBid();
+            List<BidTransaction> bids = bidsCache.get(aId);
+            if (bids != null && !bids.isEmpty()) {
+                price = bids.stream().mapToDouble(BidTransaction::getAmount).max().orElse(price);
+            }
+            return new SimpleStringProperty(String.format("%,.0f đ", price));
         });
 
+        aucStatusCol.setCellValueFactory(d -> {
+            Auction auc = d.getValue();
+            boolean expired = auc.getStatus() == Auction.AuctionStatus.RUNNING
+                    && auc.getEndTime() != null
+                    && java.time.LocalDateTime.now().isAfter(auc.getEndTime());
+            String key = expired ? "FINISHED" : auc.getStatus().toString();
+            return new SimpleStringProperty(key);
+        });
+        aucStatusCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String val, boolean empty) {
+                super.updateItem(val, empty);
+                if (empty || val == null) { setText(null); setStyle(""); return; }
+                switch (val) {
+                    case "RUNNING"   -> { setText("● Đang diễn ra");
+                        setStyle("-fx-text-fill: #1b7a34; -fx-font-weight: bold;"); }
+                    case "OPEN"      -> { setText("● Sắp diễn ra");
+                        setStyle("-fx-text-fill: #1565c0; -fx-font-weight: bold;"); }
+                    case "FINISHED"  -> { setText("● Đã kết thúc");
+                        setStyle("-fx-text-fill: #888888;"); }
+                    case "PAID"      -> { setText("● Đã thanh toán");
+                        setStyle("-fx-text-fill: #6a1b9a;"); }
+                    case "CANCELLED" -> { setText("● Đã hủy");
+                        setStyle("-fx-text-fill: #c62828;"); }
+                    default          -> { setText("● " + val); setStyle(""); }
+                }
+            }
+        });
+
+        // Dùng bidsCache thay vì gọi server từng cell
         aucWinnerCol.setCellValueFactory(d -> {
+            String aId = d.getValue().getId();
+            List<BidTransaction> bids = bidsCache.get(aId);
+            if (bids != null && !bids.isEmpty()) {
+                java.util.Optional<BidTransaction> winner = bids.stream()
+                        .filter(b -> b.getStatus() == BidTransaction.BidStatus.WON)
+                        .findFirst();
+                if (winner.isEmpty()) {
+                    winner = bids.stream()
+                            .filter(b -> b.getStatus() == BidTransaction.BidStatus.ACTIVE)
+                            .reduce((a, b) -> b);
+                }
+                if (winner.isPresent())
+                    return new SimpleStringProperty("🏆 " + resolveUserName(winner.get().getBidderId()));
+            }
+            // Fallback về currentLeaderId
             String winnerId = d.getValue().getCurrentLeaderId();
             if (winnerId == null || winnerId.isEmpty()) return new SimpleStringProperty("—");
             return new SimpleStringProperty("🏆 " + resolveUserName(winnerId));
@@ -171,16 +330,12 @@ public class AdminController {
         aucActionCol.setCellFactory(col -> new TableCell<>() {
             private final Button cancelBtn = new Button("❌ Hủy");
             private final Button finishBtn = new Button("🏁 Kết thúc");
-            private final Button infoBtn   = new Button("🏆 Chi tiết");
-            private final HBox box = new HBox(4, cancelBtn, finishBtn, infoBtn);
+            private final HBox box = new HBox(4, cancelBtn, finishBtn);
             {
                 cancelBtn.setStyle("-fx-background-color: #ffebee; -fx-text-fill: #c62828;" +
                         "-fx-background-radius: 6; -fx-padding: 4 8; -fx-cursor: hand; -fx-font-size: 10;");
                 finishBtn.setStyle("-fx-background-color: #fff3e0; -fx-text-fill: #e65100;" +
                         "-fx-background-radius: 6; -fx-padding: 4 8; -fx-cursor: hand; -fx-font-size: 10;");
-                infoBtn.setStyle("-fx-background-color: #e8f5e9; -fx-text-fill: #2e7d32;" +
-                        "-fx-background-radius: 6; -fx-padding: 4 8; -fx-cursor: hand; -fx-font-size: 10;");
-
                 cancelBtn.setOnAction(e -> {
                     Auction a = getTableView().getItems().get(getIndex());
                     if (a.getStatus() == Auction.AuctionStatus.RUNNING
@@ -210,8 +365,15 @@ public class AdminController {
                                     .map(u -> (Seller) u).findFirst().orElse(null);
                             a.finish(aItem, aSeller);
                             ServerClient.getInstance().send("UPDATE_AUCTION", a);
-                            fetchAllData(); refreshStats(); loadAuctions();
+                            ServerClient.getInstance().send("UPDATE_AUCTION_STATUS",
+                                    a.getId(), a.getStatus());
                             String winnerId = a.getCurrentLeaderId();
+                            if (winnerId != null) {
+                                ServerClient.getInstance().send("MARK_ALL_OUTBID", a.getId());
+                                ServerClient.getInstance().send("MARK_WON", a.getId(), winnerId);
+                            }
+                            if (aItem != null) ServerClient.getInstance().send("UPDATE_ITEM", aItem);
+                            fetchAllData(); refreshStats(); loadAuctions();
                             showInfo("Phiên #" + a.getId() + " đã kết thúc!\n"
                                     + (winnerId != null
                                     ? "Người thắng: " + resolveUserName(winnerId)
@@ -219,17 +381,6 @@ public class AdminController {
                                     : "Không có người đặt giá."));
                         }
                     });
-                });
-
-                infoBtn.setOnAction(e -> {
-                    Auction a = getTableView().getItems().get(getIndex());
-                    String winnerId = a.getCurrentLeaderId();
-                    if (winnerId != null && !winnerId.isEmpty()) {
-                        showInfo("🏆 " + resolveUserName(winnerId)
-                                + "\n💰 " + String.format("%,.0f đ", a.getCurrentHighestBid()));
-                    } else {
-                        showInfo("Phiên #" + a.getId() + " chưa có người đặt giá.");
-                    }
                 });
             }
             @Override protected void updateItem(String s, boolean empty) {
@@ -256,73 +407,26 @@ public class AdminController {
             if (response == ButtonType.OK) {
                 if (leaderId != null) {
                     users.stream()
-                        .filter(u -> u.getId().equals(leaderId) && u instanceof Bidder)
-                        .map(u -> (Bidder) u).findFirst().ifPresent(bidder -> {
-                            bidder.refund(auction.getCurrentHighestBid());
-                            ServerClient.getInstance().send("UPDATE_BALANCE",
-                                    bidder.getId(), bidder.getBalance());
-                        });
+                            .filter(u -> u.getId().equals(leaderId) && u instanceof Bidder)
+                            .map(u -> (Bidder) u).findFirst().ifPresent(bidder -> {
+                                bidder.refund(auction.getCurrentHighestBid());
+                                ServerClient.getInstance().send("UPDATE_BALANCE",
+                                        bidder.getId(), bidder.getBalance());
+                            });
                     auction.getBidHistory().forEach(b -> {
-                        if (b.getStatus() == com.auction.model.BidTransaction.BidStatus.ACTIVE)
-                            b.setStatus(com.auction.model.BidTransaction.BidStatus.CANCELLED);
+                        if (b.getStatus() == BidTransaction.BidStatus.ACTIVE)
+                            b.setStatus(BidTransaction.BidStatus.CANCELLED);
                     });
                 }
                 auction.setStatus(Auction.AuctionStatus.CANCELLED);
                 ServerClient.getInstance().send("UPDATE_AUCTION", auction);
+                ServerClient.getInstance().send("UPDATE_AUCTION_STATUS",
+                        auction.getId(), Auction.AuctionStatus.CANCELLED);
+                if (leaderId != null)
+                    ServerClient.getInstance().send("MARK_ALL_OUTBID", auction.getId());
                 fetchAllData(); refreshStats(); loadAuctions();
                 showInfo("Đã hủy phiên #" + auction.getId()
                         + (leaderId != null ? "\nĐã hoàn tiền cho: " + leaderName : ""));
-            }
-        });
-    }
-
-    private void setupItemTable() {
-        itemNameCol2.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getName()));
-        itemSellerCol.setCellValueFactory(d ->
-                new SimpleStringProperty(resolveUserName(d.getValue().getSellerID())));
-        itemPriceCol.setCellValueFactory(d ->
-                new SimpleStringProperty(String.format("%,.0f đ", d.getValue().getStartingPrice())));
-        itemStatusCol2.setCellValueFactory(d -> {
-            String display = switch (d.getValue().getStatus().toString()) {
-                case "ACTIVE"  -> "✅ Hoạt động";
-                case "SOLD"    -> "💰 Đã bán";
-                case "REMOVED" -> "❌ Đã xóa";
-                case "PENDING" -> "🟡 Chờ duyệt";
-                default        -> d.getValue().getStatus().toString();
-            };
-            return new SimpleStringProperty(display);
-        });
-
-        itemActionCol2.setCellFactory(col -> new TableCell<>() {
-            private final Button removeBtn = new Button("🗑️ Xóa");
-            {
-                removeBtn.setStyle("-fx-background-color: #ffebee; -fx-text-fill: #c62828;" +
-                        "-fx-background-radius: 6; -fx-padding: 4 10; -fx-cursor: hand; -fx-font-size: 11;");
-                removeBtn.setOnAction(e -> {
-                    Item item = getTableView().getItems().get(getIndex());
-                    boolean hasRunning = auctions.stream()
-                            .anyMatch(a -> a.getItemId().equals(item.getId())
-                                    && a.getStatus() == Auction.AuctionStatus.RUNNING);
-                    if (hasRunning) {
-                        showInfo("❌ Không thể xóa! Sản phẩm đang có phiên RUNNING.\nHãy hủy phiên trước.");
-                        return;
-                    }
-                    Alert dlg = new Alert(Alert.AlertType.CONFIRMATION);
-                    dlg.setTitle("Xác nhận xóa");
-                    dlg.setHeaderText("Xóa: " + item.getName());
-                    dlg.setContentText("Bạn chắc chắn?");
-                    dlg.showAndWait().ifPresent(btn -> {
-                        if (btn == ButtonType.OK) {
-                            item.setStatus(Item.itemStatus.REMOVED);
-                            ServerClient.getInstance().send("UPDATE_ITEM", item);
-                            fetchAllData(); getTableView().refresh(); refreshStats();
-                        }
-                    });
-                });
-            }
-            @Override protected void updateItem(String s, boolean empty) {
-                super.updateItem(s, empty);
-                setGraphic(empty ? null : removeBtn);
             }
         });
     }
@@ -333,9 +437,26 @@ public class AdminController {
                 .map(User::getFullName).findFirst().orElse(userId);
     }
 
-    private void loadUsers()    { userTable.getItems().setAll(users); }
-    private void loadAuctions() { auctionTable.getItems().setAll(auctions); }
-    private void loadItems()    { itemTable.getItems().setAll(items); }
+    private void loadUsers() {
+        // Hoạt động lên trước, bị khóa xuống dưới
+        java.util.List<User> sorted = users.stream()
+                .sorted(java.util.Comparator.comparingInt(u -> u.isActive() ? 0 : 1))
+                .collect(Collectors.toList());
+        userTable.getItems().setAll(sorted);
+    }
+
+    private void loadAuctions() {
+        // RUNNING → OPEN → còn lại
+        java.util.List<Auction> sorted = auctions.stream()
+                .sorted(java.util.Comparator.comparingInt(a -> switch (a.getStatus()) {
+                    case RUNNING -> 0;
+                    case OPEN    -> 1;
+                    default      -> 2;
+                }))
+                .collect(Collectors.toList());
+        auctionTable.getItems().setAll(sorted);
+        auctionTable.refresh();
+    }
 
     private void filterCurrentPane(String keyword) {
         String kw = keyword.toLowerCase().trim();
@@ -344,14 +465,16 @@ public class AdminController {
                     .filter(u -> kw.isEmpty()
                             || u.getFullName().toLowerCase().contains(kw)
                             || u.getEmail().toLowerCase().contains(kw))
+                    .sorted(java.util.Comparator.comparingInt(u -> u.isActive() ? 0 : 1))
                     .collect(Collectors.toList()));
         } else if (auctionPane.isVisible()) {
             auctionTable.getItems().setAll(auctions.stream()
                     .filter(a -> kw.isEmpty() || a.getId().contains(kw))
-                    .collect(Collectors.toList()));
-        } else if (itemPane.isVisible()) {
-            itemTable.getItems().setAll(items.stream()
-                    .filter(i -> kw.isEmpty() || i.getName().toLowerCase().contains(kw))
+                    .sorted(java.util.Comparator.comparingInt(a -> switch (a.getStatus()) {
+                        case RUNNING -> 0;
+                        case OPEN    -> 1;
+                        default      -> 2;
+                    }))
                     .collect(Collectors.toList()));
         }
     }
@@ -359,7 +482,6 @@ public class AdminController {
     private void refreshStats() {
         statUsers.setText("👥 Người dùng: " + users.size());
         statAuctions.setText("🔨 Phiên đấu giá: " + auctions.size());
-        statItems.setText("📦 Sản phẩm: " + items.size());
     }
 
     private void show(VBox p) { p.setVisible(true);  p.setManaged(true); }
@@ -369,6 +491,7 @@ public class AdminController {
         a.setHeaderText(null); a.setContentText(msg); a.showAndWait();
     }
     private void navigate(String fxml, int w, int h) {
+        if (refreshTimer != null) refreshTimer.stop();
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource(fxml));
             Scene scene = new Scene(loader.load(), w, h);

@@ -50,12 +50,7 @@
                         style="-fx-background-color: transparent; -fx-text-fill: #444;
                                -fx-background-radius: 8; -fx-padding: 10 14;
                                -fx-cursor: hand; -fx-font-size: 12; -fx-alignment: CENTER_LEFT;"/>
-                <Button text="📦  Sản phẩm" maxWidth="Infinity"
-                        onAction="#showItems"
-                        fx:id="btnItems"
-                        style="-fx-background-color: transparent; -fx-text-fill: #444;
-                               -fx-background-radius: 8; -fx-padding: 10 14;
-                               -fx-cursor: hand; -fx-font-size: 12; -fx-alignment: CENTER_LEFT;"/>
+
                 <Region VBox.vgrow="ALWAYS"/>
                 <Separator/>
                 <!-- Thống kê nhanh -->
@@ -64,8 +59,7 @@
                            style="-fx-font-size: 11; -fx-text-fill: #555;"/>
                     <Label fx:id="statAuctions" text="🔨 Phiên đấu giá: 0"
                            style="-fx-font-size: 11; -fx-text-fill: #555;"/>
-                    <Label fx:id="statItems" text="📦 Sản phẩm: 0"
-                           style="-fx-font-size: 11; -fx-text-fill: #555;"/>
+
                 </VBox>
             </VBox>
 
@@ -108,7 +102,8 @@
                                style="-fx-background-color: transparent;">
                         <columns>
                             <TableColumn fx:id="aucIdCol" text="ID" prefWidth="100"/>
-                            <TableColumn fx:id="aucItemCol" text="Sản phẩm" prefWidth="200"/>
+                            <TableColumn fx:id="aucItemCol" text="Sản phẩm" prefWidth="180"/>
+                            <TableColumn fx:id="aucSellerCol" text="Người bán" prefWidth="150"/>
                             <TableColumn fx:id="aucPriceCol" text="Giá hiện tại" prefWidth="130"/>
                             <TableColumn fx:id="aucStatusCol" text="Trạng thái" prefWidth="110"/>
                             <TableColumn fx:id="aucWinnerCol" text="Người dẫn đầu" prefWidth="150"/>
@@ -117,22 +112,7 @@
                     </TableView>
                 </VBox>
 
-                <!-- PANEL SẢN PHẨM -->
-                <VBox fx:id="itemPane" VBox.vgrow="ALWAYS" spacing="0"
-                      managed="false" visible="false"
-                      style="-fx-background-color: white; -fx-background-radius: 12;
-                             -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 10, 0, 0, 3);">
-                    <TableView fx:id="itemTable" VBox.vgrow="ALWAYS"
-                               style="-fx-background-color: transparent;">
-                        <columns>
-                            <TableColumn fx:id="itemNameCol2" text="Tên sản phẩm" prefWidth="200"/>
-                            <TableColumn fx:id="itemSellerCol" text="Người bán" prefWidth="160"/>
-                            <TableColumn fx:id="itemPriceCol" text="Giá khởi điểm" prefWidth="130"/>
-                            <TableColumn fx:id="itemStatusCol2" text="Trạng thái" prefWidth="100"/>
-                            <TableColumn fx:id="itemActionCol2" text="Thao tác" prefWidth="130"/>
-                        </columns>
-                    </TableView>
-                </VBox>
+
 
             </VBox>
         </HBox>

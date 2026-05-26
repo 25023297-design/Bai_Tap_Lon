@@ -37,7 +37,6 @@ public abstract class User extends Entity {
                 + (isActive ? " (Đang hoạt động)" : " (Đã bị khóa)");
     }
 
-    // Getters
     public String getUsername()  { return username; }
     public String getPassword()  { return password; }
     public String getEmail()     { return email; }
@@ -45,7 +44,6 @@ public abstract class User extends Entity {
     public Role   getRole()      { return role; }
     public boolean isActive()    { return isActive; }
 
-    // Setters
     public void setActive(boolean active)  { this.isActive = active; }
     public void setEmail(String email)     { this.email = email; }
     public void setPassword(String pass)   { this.password = pass; }

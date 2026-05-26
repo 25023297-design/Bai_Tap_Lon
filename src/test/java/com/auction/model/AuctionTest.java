@@ -78,11 +78,11 @@ class AuctionTest {
                     if (b.getStatus() == BidTransaction.BidStatus.ACTIVE)
                         b.setStatus(BidTransaction.BidStatus.WON);
                 });
-                if (item   != null) item.setStatus(Item.itemStatus.SOLD);
+                if (item   != null) item.setStatus(Item.ItemStatus.SOLD);
                 if (seller != null) seller.receivePayment(highBid);
             } else {
                 setStatus(AuctionStatus.CANCELLED);
-                if (item != null) item.setStatus(Item.itemStatus.ACTIVE);
+                if (item != null) item.setStatus(Item.ItemStatus.ACTIVE);
             }
         }
 
@@ -188,7 +188,7 @@ class AuctionTest {
         a.placeBid(alice.getId(), 2_000_000, alice);
         a.finish(item, seller);
         assertEquals(Auction.AuctionStatus.FINISHED, a.getStatus());
-        assertEquals(Item.itemStatus.SOLD, item.getStatus());
+        assertEquals(Item.ItemStatus.SOLD, item.getStatus());
     }
 
     @Test @DisplayName("finish() không có bid → CANCELLED")

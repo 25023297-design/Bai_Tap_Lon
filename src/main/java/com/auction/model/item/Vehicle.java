@@ -33,13 +33,9 @@ public class Vehicle extends Item {
 
     @Override
     public boolean isValidBid(double bidAmount) {
-        // Xe: buoc gia toi thieu 500,000VND
-        double minIncrement = 500000;
-        if (bidAmount < getCurrentPrice() + minIncrement) {
-            System.out.println("Buoc gia toi thieu cho xe: 500,000 VND");
-            return false;
-        }
-        return true;
+        // Chỉ cần giá cao hơn giá hiện tại là hợp lệ
+        // (việc kiểm tra amount > currentHighestBid đã được xử lý trong Auction.placeBid)
+        return bidAmount > getCurrentPrice();
     }
 
     public VehicleType getVehicleType() { return vehicleType; }

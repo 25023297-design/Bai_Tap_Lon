@@ -3,7 +3,7 @@ package com.auction.model.item;
 import com.auction.model.Entity;
 
 public abstract class Item extends Entity {
-    public enum itemStatus{
+    public enum ItemStatus{
         PENDING,
         ACTIVE,
         SOLD,
@@ -15,7 +15,7 @@ public abstract class Item extends Entity {
     private double startingPrice;
     private double currentPrice;
     private String sellerID;
-    private itemStatus status;
+    private ItemStatus status;
 
     public Item(String name, String description, double startingPrice, String sellerID){
         super();
@@ -24,7 +24,7 @@ public abstract class Item extends Entity {
         this.startingPrice = startingPrice;
         this.currentPrice = startingPrice;
         this.sellerID = sellerID;
-        this.status = itemStatus.PENDING;
+        this.status = ItemStatus.PENDING;
     }
 
     public abstract String getCategoryInfo();
@@ -50,18 +50,19 @@ public abstract class Item extends Entity {
     public String getSellerID()        { return sellerID; }
     public double getStartingPrice()   { return startingPrice; }
     public double getCurrentPrice()    { return currentPrice; }
-    public itemStatus getStatus()      { return status; }
-    public void setStatus(itemStatus status) { this.status = status; }
+    public ItemStatus getStatus()      { return status; }
+    public void setStatus(ItemStatus status) { this.status = status; }
     public void setName(String name)   { this.name = name; }
 
-    // FIX: thêm setter để SellerController có thể sửa đầy đủ thông tin
+
     public void setDescription(String description) { this.description = description; }
     public void setStartingPrice(double startingPrice) {
         this.startingPrice = startingPrice;
         this.currentPrice  = startingPrice;
     }
-    // FIX: lưu đường dẫn ảnh minh họa
-    private String imagePath;
-    public String getImagePath()            { return imagePath; }
-    public void   setImagePath(String path) { this.imagePath = path; }
+
+    // Lưu ảnh dạng byte[] — serialize qua mạng, lưu MEDIUMBLOB trong MySQL
+    private byte[] imageData;
+    public byte[] getImageData()              { return imageData; }
+    public void   setImageData(byte[] data)   { this.imageData = data; }
 }

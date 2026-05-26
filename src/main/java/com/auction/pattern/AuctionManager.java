@@ -15,6 +15,8 @@ import com.auction.model.user.User;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Singleton quản lý toàn bộ dữ liệu runtime.
@@ -30,6 +32,11 @@ public class AuctionManager {
     private final UserDAO            userDAO     = new UserDAO();
     private final ItemDAO            itemDAO     = new ItemDAO();
     private final BidTransactionDAO  bidDAO      = new BidTransactionDAO();
+
+    // Registry auto-bid: auctionId → list AutoBidObserver đang hoạt động
+    // ConcurrentHashMap để thread-safe khi nhiều ClientHandler truy cập đồng thời
+    private final Map<String, List<com.auction.pattern.AutoBidObserver>> autoBidRegistry
+            = new ConcurrentHashMap<>();
 
     private AuctionManager() {
         // Khởi tạo DB schema trước khi load
@@ -77,6 +84,20 @@ public class AuctionManager {
     // ─────────────────────────────────────────────────────────────────
     public void saveAuction(Auction auction) {
         auctionDAO.update(auction);
+        // CHỈ update fields — KHÔNG replace object trong RAM.
+        // Nếu replace, object mới (từ client) sẽ mất: observers, currentLeader, bidHistory đang sống.
+        // Hậu quả: DO_PLACE_BID sau đó lấy object "chết" → currentHighestBid sai → placeBid từ chối.
+        synchronized (auctions) {
+            for (Auction existing : auctions) {
+                if (existing.getId().equals(auction.getId())) {
+                    existing.setCurrentHighestBid(auction.getCurrentHighestBid());
+                    existing.setCurrentLeaderId(auction.getCurrentLeaderId());
+                    existing.setEndTime(auction.getEndTime());
+                    existing.setStatus(auction.getStatus());
+                    break;
+                }
+            }
+        }
     }
 
     public void saveItem(Item item) {
@@ -133,11 +154,91 @@ public class AuctionManager {
     }
 
     // ─────────────────────────────────────────────────────────────────
-    // Getters
     // ─────────────────────────────────────────────────────────────────
     public List<Auction> getAuctions() { return auctions; }
     public List<User>    getUsers()    { return users; }
     public List<Item>    getItems()    { return items; }
+
+    // ─────────────────────────────────────────────────────────────────
+    // AUTO-BID registry
+    // ─────────────────────────────────────────────────────────────────
+
+    /**
+     * Đăng ký auto-bid cho một bidder trong một phiên.
+     * Nếu bidder đã có auto-bid trong phiên đó → hủy cái cũ, tạo cái mới.
+     *
+     * @return AutoBidEntry đã đăng ký (để client lưu lại nếu cần)
+     */
+    public com.auction.pattern.AutoBidEntry registerAutoBid(
+            String auctionId, String bidderId, double maxBid, double increment) {
+
+        Auction auction = findAuctionById(auctionId);
+        if (auction == null) return null;
+
+        // Hủy auto-bid cũ của bidder này trong phiên (nếu có)
+        cancelAutoBid(auctionId, bidderId);
+
+        com.auction.pattern.AutoBidEntry entry =
+                new com.auction.pattern.AutoBidEntry(bidderId, auctionId, maxBid, increment);
+        com.auction.pattern.AutoBidObserver observer =
+                new com.auction.pattern.AutoBidObserver(entry, auction);
+
+        auction.addObserver(observer);
+
+        autoBidRegistry.computeIfAbsent(auctionId, k ->
+                Collections.synchronizedList(new ArrayList<>())).add(observer);
+
+        System.out.printf("[AutoBid-Registry] Đăng ký: bidder=%s auction=%s max=%.0f incr=%.0f%n",
+                bidderId, auctionId, maxBid, increment);
+
+        // Kiểm tra ngay: nếu hiện tại không phải mình đang dẫn đầu
+        // thì fire auto-bid luôn mà không cần chờ người khác bid thêm
+        String currentLeader = auction.getCurrentLeaderId();
+        double currentHighest = auction.getCurrentHighestBid();
+        boolean notLeading = currentLeader == null || !currentLeader.equals(bidderId);
+        if (notLeading && auction.getStatus() == Auction.AuctionStatus.RUNNING) {
+            double nextBid = currentHighest + increment;
+            if (nextBid <= maxBid) {
+                User bidderUser = findUserById(bidderId);
+                if (bidderUser instanceof Bidder bidder) {
+                    System.out.printf("[AutoBid-Registry] Fire ngay: bidder=%s amount=%.0f%n",
+                            bidderId, nextBid);
+                    auction.placeBidInternal(bidderId, nextBid, bidder, true);
+                }
+            }
+        }
+
+        return entry;
+    }
+
+    /**
+     * Hủy auto-bid của một bidder trong một phiên.
+     */
+    public void cancelAutoBid(String auctionId, String bidderId) {
+        List<com.auction.pattern.AutoBidObserver> list = autoBidRegistry.get(auctionId);
+        if (list == null) return;
+        Auction auction = findAuctionById(auctionId);
+        list.removeIf(obs -> {
+            if (obs.getEntry().getBidderId().equals(bidderId)) {
+                obs.getEntry().deactivate();
+                if (auction != null) auction.removeObserver(obs);
+                System.out.printf("[AutoBid-Registry] Hủy: bidder=%s auction=%s%n",
+                        bidderId, auctionId);
+                return true;
+            }
+            return false;
+        });
+    }
+
+    /**
+     * Kiểm tra bidder có đang auto-bid trong phiên không.
+     */
+    public boolean hasAutoBid(String auctionId, String bidderId) {
+        List<com.auction.pattern.AutoBidObserver> list = autoBidRegistry.get(auctionId);
+        if (list == null) return false;
+        return list.stream().anyMatch(o ->
+                o.getEntry().getBidderId().equals(bidderId) && o.getEntry().isActive());
+    }
 
     /** Chỉ dùng trong unit test */
     public void resetForTesting() {

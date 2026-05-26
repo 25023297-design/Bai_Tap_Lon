@@ -89,6 +89,9 @@ public class BidTransactionDAO {
                 rs.getDouble("amount")
         );
         bid.setStatus(BidTransaction.BidStatus.valueOf(rs.getString("status")));
+
+        Timestamp ts = rs.getTimestamp("bid_time");
+        if (ts != null) bid.setBidTime(ts.toLocalDateTime());
         return bid;
     }
 }

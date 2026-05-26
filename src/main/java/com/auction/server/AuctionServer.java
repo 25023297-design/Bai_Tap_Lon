@@ -33,10 +33,14 @@ public class AuctionServer {
             return;
         }
 
+        // Khởi động scheduler tự động finish auction hết giờ
+        new AuctionScheduler().start();
+
         ExecutorService pool = Executors.newFixedThreadPool(MAX_CLIENTS);
 
         try (ServerSocket serverSocket = new ServerSocket(PORT)) {
             System.out.println("🚀 AuctionServer đang lắng nghe trên cổng " + PORT + " ...");
+
             System.out.println("   Nhấn Ctrl+C để dừng server.");
 
             //noinspection InfiniteLoopStatement
