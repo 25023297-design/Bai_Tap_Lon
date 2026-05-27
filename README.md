@@ -1,142 +1,145 @@
-# 🏆 Hệ Thống Đấu Giá Trực Tuyến
+# Hệ thống đấu giá trực tuyến
 
-> BTL 2026 – LTNC – Nhóm 9  
-> Kiến trúc **Client–Server** · **Java 21** · **JavaFX** · **MVC** · **MySQL**
-
----
-
-## 👥 Phân công công việc
-
-| Thành viên | Nhiệm vụ |
-|------------|----------|
-| Hà Linh | Logic nghiệp vụ (model, pattern, service) |
-| Mạnh Nhật | Server + Network (AuctionServer, ClientHandler, DAO) |
-| Ngọc Ánh | Client GUI + JavaFX (FXML, Controllers) |
-
-📐 **UML (Logic nghiệp vụ):** [Xem trên Lucidchart](https://lucid.app/lucidchart/c5fd9e02-7d7e-4f7f-92c3-eacc05064b82/edit?viewport_loc=-1486%2C-27%2C3788%2C2114%2C0_0&invitationId=inv_993a9e5d-9a9a-4387-8ccb-f3545fc0124a)
+Ứng dụng desktop đấu giá trực tuyến cho phép nhiều người dùng cùng tham gia đặt giá theo thời gian thực, được xây dựng bằng Java + JavaFX và lưu trữ dữ liệu trên MySQL (Railway cloud).
 
 ---
 
-## ✨ Tính năng
+## Công nghệ sử dụng
 
-### Bắt buộc
-- ✅ Quản lý người dùng: Bidder / Seller / Admin
-- ✅ Quản lý sản phẩm đấu giá (CRUD): Electronics, Art, Vehicle
-- ✅ Đặt giá realtime, kiểm tra hợp lệ, cập nhật đồng thời
-- ✅ Tự động kết thúc phiên, xác định người thắng
-- ✅ Xử lý lỗi & ngoại lệ toàn diện
-- ✅ GUI JavaFX (Login, Register, Bidder, Seller, Admin dashboard)
-- ✅ Thiết kế OOP: kế thừa, đa hình, trừu tượng, đóng gói
-- ✅ Design Patterns: Singleton, Factory, Observer
-- ✅ Kiến trúc Client–Server + MVC
-- ✅ Xử lý đồng thời: `synchronized`, `ExecutorService`, `Collections.synchronizedList`
-- ✅ Unit Test (JUnit 5) + CI/CD (GitHub Actions)
+| Thành phần | Công nghệ |
+|---|---|
+| Ngôn ngữ | Java 21 |
+| Giao diện | JavaFX 21 + FXML |
+| Cơ sở dữ liệu | MySQL 8 (Railway cloud) |
+| Kết nối DB | HikariCP 5.1.0 (connection pool) |
+| Build tool | Maven 3 |
+| Testing | JUnit 5 |
 
-### Nâng cao
-- ✅ **Auto-Bidding** – tự động đặt giá theo bước khi bị vượt
-- ✅ **Anti-sniping** – gia hạn 60 giây nếu có bid trong 30 giây cuối
-- ✅ **Bid History Visualization** – biểu đồ LineChart giá theo thời gian
+**Môi trường chạy:** Java 21+, JavaFX SDK 21, kết nối Internet (để truy cập MySQL Railway)
 
 ---
 
-## 🛠️ Yêu cầu môi trường
+## Cấu trúc thư mục
 
-| Công cụ | Phiên bản |
-|---------|-----------|
-| Java (JDK) | 21+ |
-| Maven | 3.8+ |
-| MySQL | 8.0+ |
-
----
-
-## ⚙️ Cài đặt & Chạy
-
-### 1. Tạo database MySQL
-
-```sql
-CREATE DATABASE auction_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+src/main/java/com/auction/
+├── auctionsystem/       # JavaFX Controllers + entry point
+│   ├── Launcher.java
+│   ├── AuctionApplication.java
+│   ├── LoginController.java
+│   ├── RegisterController.java
+│   ├── AdminController.java
+│   ├── SellerController.java
+│   ├── BidderDashboardController.java
+│   ├── AuctionListController.java
+│   └── AuctionDetailController.java
+├── client/              # Tầng giao tiếp với DB
+│   ├── DirectClient.java    # Singleton xử lý toàn bộ nghiệp vụ
+│   └── ServerConfig.java    # Đọc/ghi server.properties
+├── dao/                 # Data Access Objects
+│   ├── UserDAO.java
+│   ├── ItemDAO.java
+│   ├── AuctionDAO.java
+│   ├── BidTransactionDAO.java
+│   └── AutoBidDAO.java
+├── database/
+│   └── DatabaseManager.java # Singleton HikariCP pool + DDL khởi tạo schema
+├── model/               # Domain models
+│   ├── Entity.java
+│   ├── Auction.java
+│   ├── BidTransaction.java
+│   └── item/
+│       ├── Item.java        # Abstract base class
+│       ├── Art.java
+│       ├── Electronics.java
+│       └── Vehicle.java
+└── pattern/             # Design patterns
+    ├── ItemFactory.java     # Factory Pattern
+    └── AuctionManager.java  # Observer Pattern
 ```
 
-Cập nhật thông tin kết nối trong `DatabaseManager.java`:
-```java
-private static final String URL  = "jdbc:mysql://localhost:3306/auction_db";
-private static final String USER = "root";
-private static final String PASS = "your_password";
+---
+
+## Vị trí file JAR
+
+Sau khi build, file JAR nằm tại:
+
+```
+target/AuctionSystem.jar
 ```
 
-### 2. Build project
+---
+
+## Hướng dẫn build
 
 ```bash
-mvn clean compile
-```
-
-### 3. Chạy Server (bắt buộc chạy trước)
-
-```bash
-# Trong IntelliJ: chuột phải AuctionServer.java → Run 'AuctionServer.main()'
-# Hoặc terminal:
-mvn exec:java -Dexec.mainClass="com.auction.server.AuctionServer"
-```
-
-Đợi thấy:
-```
-✅ DatabaseManager sẵn sàng.
-🚀 AuctionServer đang lắng nghe trên cổng 9999 ...
-```
-
-### 4. Chạy Client (sau khi server đã chạy)
-
-```bash
-# Trong IntelliJ: Run 'AuctionApplication'
-mvn javafx:run
+mvn clean package -DskipTests
 ```
 
 ---
 
-## 🧪 Chạy Unit Tests
+## Hướng dẫn chạy
+
+> **Lưu ý:** App kết nối thẳng đến MySQL Railway cloud — không cần chạy server riêng. Nhiều máy có thể chạy cùng lúc vì đều đọc/ghi cùng một database.
+
+**Yêu cầu:** Máy cần có **JavaFX SDK 21** đã cài sẵn.
 
 ```bash
-mvn test
+java --module-path <đường_dẫn_javafx_sdk>/lib \
+     --add-modules javafx.controls,javafx.fxml \
+     -jar target/AuctionSystem.jar
 ```
 
-Báo cáo test tại: `target/surefire-reports/`
-
-| Test class | Covers |
-|-----------|--------|
-| `AuctionTest` | placeBid, anti-sniping, finish(), refund |
-| `BidderTest` | pay(), deposit(), refund(), setActive() |
-| `BidTransactionTest` | constructor, status, toString |
-| `ItemFactoryTest` | tạo 3 loại item, isValidBid |
-| `AutoBidderTest` | phản ứng bid, dừng tại max, no-loop |
-| `AutoBiddingEngineTest` | one-shot bid, registerAutoBidder, removeObserver |
-
----
-
-## 📁 Cấu trúc project
-
+**Ví dụ trên Windows:**
+```bash
+java -jar target/AuctionSystem.jar
 ```
-src/
-├── main/java/com/auction/
-│   ├── auctionsystem/      # Controllers JavaFX + Application
-│   ├── client/             # ServerClient (giao tiếp với server)
-│   ├── dao/                # Data Access Objects (MySQL)
-│   ├── database/           # DatabaseManager (Singleton)
-│   ├── model/              # Entity, Auction, BidTransaction, User, Item
-│   ├── pattern/            # AuctionManager, ItemFactory, AutoBidder, Observer
-│   ├── server/             # AuctionServer, ClientHandler, Request/Response
-│   └── service/            # AutoBiddingEngine
-└── test/java/com/auction/  # JUnit 5 tests
+
+**Chạy nhiều client cùng lúc:** Mở thêm terminal và chạy lại lệnh trên — mỗi terminal là một client độc lập.
+
+**Tài khoản Admin mặc định:**
+```
+Email:    admin@demo.com
+Password: admin123
 ```
 
 ---
 
-## 🏗️ Kiến trúc
+## Chức năng đã hoàn thành
 
-```
-┌─────────────────────┐        TCP Socket        ┌─────────────────────┐
-│   CLIENT (JavaFX)   │ ◄──── Request/Response ───► │   SERVER (Java)     │
-│  Controllers + GUI  │                            │  ClientHandler      │
-│  ServerClient       │                            │  AuctionManager     │
-└─────────────────────┘                            │  DAO + MySQL        │
-                                                   └─────────────────────┘
-```
+### Xác thực
+- Đăng nhập / Đăng ký tài khoản (Admin, Seller, Bidder)
+- Phân quyền theo role
+
+### Admin
+- Xem danh sách toàn bộ người dùng
+- Khoá / mở khoá tài khoản
+- Duyệt item của Seller
+
+### Seller
+- Thêm, sửa, xoá item (Art / Electronics / Vehicle)
+- Upload ảnh sản phẩm
+- Tạo và quản lý phiên đấu giá
+- Theo dõi trạng thái phiên và kết quả
+
+### Bidder
+- Xem danh sách phiên đấu giá đang diễn ra
+- Đặt giá thủ công
+- Đặt giá tự động (Auto-bid) với giá tối đa và bước tăng tuỳ chỉnh
+- Xem lịch sử đấu giá và biểu đồ giá
+- Nạp số dư
+
+### Tính năng kỹ thuật
+- **Auto-bidding:** Cấu hình lưu vào DB, client tự thực hiện khi có bid mới
+- **Refund tự động:** Hoàn tiền người dẫn đầu cũ khi bị vượt giá
+- **Real-time polling:** Giao diện tự refresh để cập nhật giá mới nhất
+- **HikariCP connection pool:** Tối đa 10 connection đồng thời, giảm latency
+- **Schema tự khởi tạo:** DB tự tạo bảng khi chạy lần đầu
+- **Migration tự động:** Xử lý schema cũ khi nâng cấp
+
+---
+
+## Link báo cáo & Demo
+
+- 📄 Báo cáo PDF: https://drive.google.com/file/d/1Q-izlDvnWNa3f_nhI-wcj5VR9zjFWrS-/view?usp=sharing
+- 🎥 Video demo: 

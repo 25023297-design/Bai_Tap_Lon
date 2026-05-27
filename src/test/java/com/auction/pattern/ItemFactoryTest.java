@@ -52,7 +52,7 @@ class ItemFactoryTest {
     @DisplayName("Item mới tạo có trạng thái PENDING")
     void newItem_statusIsPending() {
         Item item = ItemFactory.createItem("art", "Sculpture", "desc", 3_000_000, "seller-2");
-        assertEquals(Item.itemStatus.PENDING, item.getStatus());
+        assertEquals(Item.ItemStatus.PENDING, item.getStatus());
     }
 
     @Test
