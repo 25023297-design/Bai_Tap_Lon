@@ -25,3 +25,4 @@ bin/
 # Hệ điều hành
 .DS_Store
 Thumbs.db
+/target/
