@@ -3,10 +3,8 @@ package com.auction.client;
 import com.auction.server.Response;
 
 /**
- * ServerClient – giờ chỉ là wrapper delegate sang DirectClient.
- * Mọi controller gọi ServerClient.getInstance().send(...) vẫn hoạt động bình thường,
- * nhưng thực ra đang gọi thẳng DAO vào Railway MySQL — không cần AuctionServer socket nữa.
- * Hoạt động đúng với nhiều máy khác mạng vì đều cùng 1 DB.
+ * ServerClient – wrapper delegate sang DirectClient.
+ * Mọi controller gọi ServerClient.getInstance().send(...) vẫn hoạt động bình thường.
  */
 public class ServerClient {
 
@@ -23,5 +21,5 @@ public class ServerClient {
         return DirectClient.getInstance().send(action, params);
     }
 
-    public void close() {} // no-op, không còn socket
+    public void close() {} // no-op
 }
