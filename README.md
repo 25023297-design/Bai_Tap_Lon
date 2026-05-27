@@ -142,4 +142,4 @@ Password: admin123
 ## Link báo cáo & Demo
 
 - 📄 Báo cáo PDF: https://drive.google.com/file/d/1Q-izlDvnWNa3f_nhI-wcj5VR9zjFWrS-/view?usp=sharing
-- 🎥 Video demo: https://drive.google.com/file/d/13e05_QyWm7KtVlA7V1zh6Qu_jVpD_4sB/view?usp=drivesdk
+- 🎥 Video demo: https://drive.google.com/file/d/1XycDUCkfkYi68OrQz6L3REFkH4BVKSIy/view?usp=drivesdk
